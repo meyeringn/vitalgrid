@@ -1,0 +1,7 @@
+[{"fill":["#zip","19104"]},{"shot":"zip"},
+ {"click":"#tbl summary"},{"click":"[data-sort=rate]"},{"shot":"table"},
+ {"click":"input[name=metric][value=rate]"},{"eval":"document.querySelector('#layer').value='o2';document.querySelector('#layer').dispatchEvent(new Event('change'))"},{"shot":"rate-o2"},
+ {"click":"#breaker"},{"eval":"const h=document.querySelector('#hours');h.value=5.5;h.dispatchEvent(new Event('input'))"},{"shot":"blackout"},
+ {"eval":"if(!document.documentElement.classList.contains('blackout')) throw new Error('blackout not applied')"},
+ {"click":"#lang-es"},{"shot":"blackout-es"},
+ {"click":"#restore"},{"eval":"if(document.documentElement.classList.contains('blackout')) throw new Error('power not restored')"},{"shot":"restored-es"}]
