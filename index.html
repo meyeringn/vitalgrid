@@ -1,900 +1,528 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VitalGrid — Power Outage Vulnerability Index</title>
-  <meta name="description" content="Mapping where power outages intersect with medical device dependency across Philadelphia neighborhoods." />
-  <meta property="og:title" content="VitalGrid — Power Outage Vulnerability Index" />
-  <meta property="og:description" content="When the grid fails, who loses life support? Mapping power outage vulnerability across Philadelphia neighborhoods." />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://meyeringn.github.io/vitalgrid/" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="VitalGrid — Power Outage Vulnerability Index" />
-  <meta name="twitter:description" content="When the grid fails, who loses life support? Philadelphia neighborhood-level power vulnerability mapping." />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VitalGrid — When the grid fails, who loses life support?</title>
+<meta name="description" content="A Philadelphia ZIP-code map of residents who rely on electricity-dependent medical equipment, built on HHS emPOWER data, with a blackout simulator.">
+<meta property="og:title" content="VitalGrid — When the grid fails, who loses life support?">
+<meta property="og:description" content="Thousands of Philadelphians rely on powered medical equipment. Most home device batteries last 3 to 8 hours. Cut the power and see the clock.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://meyeringn.github.io/vitalgrid/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffd400">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 31 29H1z' fill='%23ffd400' stroke='%23141414' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M18 9l-6 10h4l-2 7 6-10h-4z' fill='%23141414'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Public+Sans:ital,wght@0,400;0,600;0,800;1,400&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Legal pairings (computed WCAG ratios)
+   Powered: ink #141414 on paper #f4f1e8 16.3 · ink on safety #ffd400 12.9 · muted #4a4740 on paper 8.2
+            link #0b4f8a on paper 7.4 · red #b3121d on paper 6.2 · white on red 7.0 · safety on ink 12.9
+   Blackout: dim #d9d4c7 on night #0d0d0d 13.1 · faint #a39e90 on night 7.3 · amber #ffb000 on night 10.6
+             alarm #ff6b5e on night 7.0 · ink on amber 10.1
+   #8a857a (3.3) is for borders and lines only. */
+:root{
+  --paper:#f4f1e8; --panel:#fffdf7; --ink:#141414; --muted:#4a4740; --line:#8a857a; --safety:#ffd400;
+  --link:#0b4f8a; --red:#b3121d; --night:#0d0d0d;
+  --c1:#fff3b0; --c2:#ffd166; --c3:#f4a261; --c4:#d9622b; --c5:#9d0208;
+  --display:'Archivo Black','Arial Black',Impact,sans-serif;
+  --body:'Public Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --fade:.6s;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--body);transition:background var(--fade),color var(--fade)}
+a{color:var(--link);text-underline-offset:2px}
+button,select,input{font:inherit;color:inherit}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip{position:absolute;left:8px;top:-60px;background:var(--safety);color:var(--ink);padding:8px 14px;font-weight:800;z-index:100}
+.skip:focus{top:8px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 6px var(--safety)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@400;500&family=Epilogue:wght@400;600;700;800&display=swap" rel="stylesheet" />
+/* Hazard band: decorative only */
+.hazard{height:14px;background:repeating-linear-gradient(-45deg,var(--safety) 0 14px,var(--ink) 14px 28px)}
 
-  <style>
-    /* ─── DESIGN TOKENS ──────────────────────────────────────── */
-    :root {
-      --night:      #0d1117;
-      --surface:    #161b24;
-      --raised:     #1c2333;
-      --border:     #2a3444;
-      --border-hi:  #3a4d66;
-      --amber:      #f0a500;
-      --amber-lo:   rgba(240,165,0,0.12);
-      --red:        #e05252;
-      --red-lo:     rgba(224,82,82,0.12);
-      --blue:       #4aa8d8;
-      --blue-lo:    rgba(74,168,216,0.1);
-      --green:      #3db87a;
-      --green-lo:   rgba(61,184,122,0.1);
-      --text:       #c9d5e3;
-      --muted:      #7e94ab;
-      --ink:        #e8f0f8;
-      --risk-low:      #3db87a;
-      --risk-moderate: #f0a500;
-      --risk-high:     #e05252;
-      --risk-critical: #b83232;
-      --font-head:  'Instrument Serif', serif;
-      --font-body:  'Epilogue', sans-serif;
-      --font-mono:  'DM Mono', monospace;
-      --radius:     12px;
-      --shadow:     0 4px 24px rgba(0,0,0,0.35);
-      --shadow-lg:  0 12px 48px rgba(0,0,0,0.5);
-      --transition: 0.26s cubic-bezier(0.34,1.4,0.64,1);
-    }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body { font-family: var(--font-body); background: var(--night); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+/* ── Header ── */
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0 0}
+.brand{display:flex;align-items:center;gap:10px;font:1.15rem/1 var(--display);letter-spacing:.06em;text-transform:uppercase}
+.brand svg{width:34px;height:34px}
+.lang{display:flex;border:2px solid var(--ink)}
+.lang button{border:0;background:transparent;padding:6px 12px;font:700 .85rem/1 var(--mono);cursor:pointer;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.hero{display:grid;grid-template-columns:1.4fr 1fr;gap:40px;align-items:end;padding:36px 0 32px;border-bottom:3px solid var(--ink)}
+h1{font:clamp(2.4rem,5.6vw,4.6rem)/.98 var(--display);margin:0 0 18px;letter-spacing:-.01em;text-transform:uppercase}
+h1 mark{background:var(--safety);color:var(--ink);padding:0 .12em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.lede{font-size:1.15rem;max-width:620px;margin:0}
 
-    /* ─── ACCESSIBILITY ──────────────────────────────────────── */
-    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-    :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
-    .n-cell:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--amber), 0 6px 20px rgba(0,0,0,0.4); z-index: 3; }
-    .tab-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--amber), 0 0 0 4px var(--night); }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
-    }
+/* The breaker switch: a real toggle button */
+.breaker{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.switch{display:flex;align-items:center;gap:18px;padding:16px 22px 16px 16px;border:3px solid var(--ink);background:var(--panel);cursor:pointer;text-align:left;box-shadow:6px 6px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+.switch:active{transform:translate(3px,3px);box-shadow:3px 3px 0 var(--ink)}
+.lever{width:46px;height:78px;border:3px solid var(--ink);background:#e8e3d4;position:relative;flex:none}
+.lever::after{content:'';position:absolute;left:5px;right:5px;height:30px;top:6px;background:var(--ink);transition:top .25s}
+.switch[aria-pressed=true] .lever::after{top:36px;background:var(--red)}
+.switch b{display:block;font:1.35rem/1.1 var(--display);text-transform:uppercase}
+.switch span.sub{font-size:.95rem;color:var(--muted)}
+.breaker small{color:var(--muted);max-width:360px}
 
-    /* ─── BACKGROUND GRID ────────────────────────────────────── */
-    body::before { content: ''; position: fixed; inset: 0; background-image: radial-gradient(circle at 10% 90%, rgba(240,165,0,0.04) 0%, transparent 55%), radial-gradient(circle at 90% 10%, rgba(74,168,216,0.04) 0%, transparent 55%), url("data:image/svg+xml,%3Csvg width='48' height='48' viewBox='0 0 48 48' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none'%3E%3Crect x='23' y='23' width='2' height='2' fill='%234aa8d8' fill-opacity='0.04'/%3E%3C/g%3E%3C/svg%3E"); pointer-events: none; z-index: 0; }
-    .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+/* ── Fact strip ── */
+.facts{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:3px solid var(--ink)}
+.fact{padding:22px 24px 22px 0}
+.fact+.fact{padding-left:24px;border-left:2px solid var(--ink)}
+.fact .n{font:clamp(2.2rem,4vw,3.2rem)/1 var(--display);display:block;margin-bottom:6px}
+.fact p{margin:0 0 6px}
+.fact .src{font-size:.85rem;color:var(--muted)}
 
-    /* ─── HEADER ─────────────────────────────────────────────── */
-    header { background: var(--surface); border-bottom: 1px solid var(--border); position: relative; overflow: hidden; }
-    header::after { content: ''; position: absolute; bottom: -2px; left: 0; right: 0; height: 40px; background: var(--night); clip-path: ellipse(55% 100% at 50% 100%); }
-    .header-circuit { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-    .header-circuit svg { width: 100%; height: 100%; opacity: 0.06; }
-    .header-inner { padding: 48px 24px 72px; max-width: 1180px; margin: 0 auto; position: relative; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
-    .logo-mark { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-    .logo-icon { width: 42px; height: 42px; background: var(--amber); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; animation: flicker 3s ease-in-out infinite; }
-    @keyframes flicker { 0%, 90%, 100% { opacity: 1; } 92% { opacity: 0.6; } 94% { opacity: 1; } 96% { opacity: 0.7; } 98% { opacity: 1; } }
-    .logo-text { font-family: var(--font-mono); font-size: 0.85rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber); }
-    h1 { font-family: var(--font-head); font-size: clamp(2.6rem, 5.5vw, 4.4rem); font-weight: 400; line-height: 1.08; color: var(--ink); max-width: 620px; font-style: italic; }
-    h1 em { color: var(--amber); font-style: normal; }
-    .tagline { margin-top: 14px; font-size: 1rem; color: var(--muted); max-width: 500px; line-height: 1.65; }
-    .header-stats { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
-    .h-stat { background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 10px; padding: 14px 20px; text-align: center; }
-    .h-stat-num { font-family: var(--font-mono); font-size: 1.6rem; font-weight: 500; color: var(--amber); display: block; }
-    .h-stat-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-top: 3px; }
-    .stat-source { font-size: 0.58rem; letter-spacing: 0.04em; text-transform: none; color: var(--muted); opacity: 0.7; display: block; margin-top: 2px; }
+/* ── Sections ── */
+section{padding:44px 0;border-bottom:3px solid var(--ink)}
+h2{font:clamp(1.6rem,3vw,2.2rem)/1.1 var(--display);text-transform:uppercase;margin:0 0 10px}
+h3{font:800 1.15rem/1.3 var(--body);margin:0 0 6px}
+.sub{color:var(--muted);max-width:760px;margin:0 0 20px}
+.label{font:700 .78rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase}
 
-    /* ─── LANGUAGE TOGGLE ────────────────────────────────────── */
-    .lang-toggle { position: absolute; top: 18px; right: 24px; z-index: 10; display: flex; gap: 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
-    .lang-btn { padding: 6px 14px; border: none; background: var(--raised); color: var(--muted); font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; cursor: pointer; transition: all 0.2s; letter-spacing: 0.05em; }
-    .lang-btn.active { background: var(--amber); color: var(--night); }
-    .lang-btn:hover:not(.active) { color: var(--text); background: var(--surface); }
+/* ── Map ── */
+.controls{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;margin-bottom:16px}
+.field{display:flex;flex-direction:column;gap:6px}
+select,input[type=search]{min-height:44px;padding:8px 12px;border:2px solid var(--ink);background:var(--panel);min-width:220px}
+fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+legend{padding:0;margin-bottom:6px}
+.seg{display:flex;border:2px solid var(--ink)}
+.seg label{display:flex;align-items:center;gap:6px;padding:8px 12px;cursor:pointer;min-height:40px}
+.seg label+label{border-left:2px solid var(--ink)}
+.seg input{accent-color:var(--ink)}
+.status{display:inline-flex;align-items:center;gap:8px;font:600 .85rem/1.3 var(--mono);padding:6px 10px;border:2px solid var(--ink);background:var(--panel)}
+.status i{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
+.status.live i{background:#1f8a3a}
+.status.snap i{background:var(--red)}
+.mapgrid{display:grid;grid-template-columns:1fr 360px;gap:24px;align-items:start}
+.mapbox{border:3px solid var(--ink);background:var(--panel);position:relative;min-height:420px}
+.mapbox svg{display:block;width:100%;height:auto;max-height:78vh}
+.mapbox path{stroke:var(--ink);stroke-width:.7;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill var(--fade),fill-opacity var(--fade)}
+.mapbox path:hover{stroke-width:2.5}
+.mapbox path.sel{stroke-width:4}
+.mapmsg{padding:40px 24px;text-align:center}
+.mapbox:has(.mapmsg){min-height:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;padding:0;list-style:none;font-size:.9rem}
+.legend li{display:flex;align-items:center;gap:6px}
+.legend i{width:22px;height:14px;border:1.5px solid var(--ink);display:inline-block}
+.tip{position:fixed;pointer-events:none;z-index:50;background:var(--ink);color:var(--paper);padding:8px 12px;font-size:.9rem;max-width:240px;opacity:0;transition:opacity .12s}
+.tip.on{opacity:1}
 
-    /* ─── DATA DISCLAIMER ────────────────────────────────────── */
-    .data-disclaimer { background: rgba(240,165,0,0.08); border: 1px solid rgba(240,165,0,0.2); border-left: 4px solid var(--amber); border-radius: var(--radius); padding: 12px 18px; font-size: 0.8rem; line-height: 1.55; color: var(--text); margin-bottom: 28px; }
-    .data-disclaimer strong { color: var(--amber); }
-    .data-disclaimer a { color: var(--amber); }
+.detail{border:3px solid var(--ink);background:var(--panel)}
+.detail header{background:var(--ink);color:var(--paper);padding:14px 18px}
+.detail header .label{color:var(--safety)}
+.detail h3{font:2.2rem/1 var(--display);margin:6px 0 0}
+.detail .body{padding:16px 18px}
+.big{font:clamp(2.4rem,4vw,3.2rem)/1 var(--display)}
+.rows{margin:14px 0 0;padding:0;list-style:none}
+.rows li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1.5px solid var(--line)}
+.rows b{font-family:var(--mono)}
+.note{font-size:.88rem;color:var(--muted)}
 
-    /* ─── TOAST ───────────────────────────────────────────────── */
-    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--raised); border: 1px solid var(--border); color: var(--ink); border-radius: 10px; padding: 12px 22px; font-size: 0.85rem; font-weight: 600; box-shadow: var(--shadow-lg); z-index: 9999; opacity: 0; transition: transform 0.3s ease, opacity 0.3s ease; pointer-events: none; }
-    .toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+/* ── Blackout console ── */
+.console{display:none;margin:0 0 20px;padding:18px 20px;border:3px solid var(--ink);background:var(--panel)}
+.blackout .console{display:block}
+.clock{display:grid;grid-template-columns:auto 1fr;gap:12px 28px;align-items:center}
+.lcd{font:700 clamp(2.6rem,6vw,4.2rem)/1 var(--mono);letter-spacing:.04em}
+.battery{display:flex;align-items:center;gap:6px}
+.cells{flex:1;display:grid;grid-template-columns:repeat(12,1fr);gap:3px;padding:4px;border:3px solid currentColor;height:44px}
+.cells i{background:currentColor;opacity:.14}
+.cells i.full{opacity:1}
+.cap{width:8px;height:18px;background:currentColor}
+.zones{display:grid;grid-template-columns:3fr 5fr 4fr;font-size:.82rem;margin-top:4px}
+.zones span{border-top:3px solid;padding-top:4px}
+.zones span:nth-child(1){border-color:#1f8a3a} .zones span:nth-child(2){border-color:var(--amber,#ffb000)} .zones span:nth-child(3){border-color:var(--alarm,#ff6b5e)}
+.timeline{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px}
+.timeline input[type=range]{flex:1 1 300px;accent-color:#ffb000;min-height:44px}
+.btn{min-height:44px;padding:8px 18px;border:2px solid currentColor;background:transparent;font-weight:800;cursor:pointer}
+.btn.solid{background:var(--safety);color:var(--ink);border-color:var(--ink)}
+.readout{margin:14px 0 0;font-size:1.05rem}
+.readout strong{font:1.6rem/1 var(--display)}
 
-    /* ─── NAV TABS ────────────────────────────────────────────── */
-    .nav-tabs-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 0 28px; scrollbar-width: none; }
-    .nav-tabs-wrap::-webkit-scrollbar { display: none; }
-    .nav-tabs { display: flex; gap: 5px; padding: 5px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); width: fit-content; min-width: max-content; }
-    .tab-btn { padding: 9px 20px; border: none; background: transparent; border-radius: 10px; cursor: pointer; font-family: var(--font-body); font-size: 0.85rem; font-weight: 700; letter-spacing: 0.02em; color: var(--muted); transition: all 0.2s; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
-    .tab-btn:hover { color: var(--text); background: var(--raised); }
-    .tab-btn.active { background: var(--amber); color: var(--night); box-shadow: 0 3px 12px rgba(240,165,0,0.3); }
+/* ── Blackout theme ── */
+.blackout{--paper:#0d0d0d;--panel:#151515;--ink:#d9d4c7;--muted:#a39e90;--line:#4b473f;--link:#ffb000;--amber:#ffb000;--alarm:#ff6b5e}
+.blackout body{background:var(--night)}
+.blackout .hazard{filter:brightness(.45)}
+.blackout h1 mark{background:#ffb000;color:#0d0d0d}
+.blackout .switch{box-shadow:6px 6px 0 #ffb000}
+.blackout .detail header{background:#000;color:#d9d4c7}
+.blackout .detail header .label{color:#ffb000}
+.blackout .mapbox path{stroke:#4b473f}
+.blackout .tip{background:#ffb000;color:#0d0d0d}
+.blackout .btn.solid{background:#ffb000;color:#0d0d0d;border-color:#ffb000}
+.blackout .lang button[aria-pressed=true]{background:#d9d4c7;color:#0d0d0d}
+.blackout .status.live i{background:#5fd27a}
 
-    /* ─── SECTIONS ────────────────────────────────────────────── */
-    .section { display: none; animation: fadeUp 0.35s ease; }
-    .section.active { display: block; }
-    @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+/* ── Actions + devices ── */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0;border:3px solid var(--ink)}
+.cols article{padding:20px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);background:var(--panel)}
+.cols article p{margin:6px 0 0}
+.num{font:2rem/1 var(--display);display:block;margin-bottom:8px}
+.testimony{margin-top:20px;padding:18px 20px;border:3px solid var(--ink);background:var(--panel)}
+.testimony blockquote{margin:10px 0 14px;padding-left:14px;border-left:6px solid var(--safety);white-space:pre-line}
+.devices{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;list-style:none;padding:0;margin:0}
+.devices li{padding:16px 18px;border:2px solid var(--ink);background:var(--panel)}
 
-    /* ─── CARDS ───────────────────────────────────────────────── */
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 26px; transition: box-shadow 0.2s; }
-    .card:hover { box-shadow: var(--shadow-lg); border-color: var(--border-hi); }
-    .card-title { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--amber); font-weight: 700; margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
-    .card-title::before { content: ''; width: 18px; height: 2px; background: var(--amber); border-radius: 2px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
-    @media (max-width: 768px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+/* ── Table ── */
+details.tbl{margin-top:18px;border:2px solid var(--ink);background:var(--panel)}
+details.tbl summary{cursor:pointer;padding:12px 16px;font-weight:800;min-height:44px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th,td{padding:8px 12px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th button{border:0;background:none;font-weight:800;cursor:pointer;padding:4px 0}
+td{font-family:var(--mono)}
+tr.sel td{background:var(--safety);color:#141414}
+tr.sel td a{color:#141414}
 
-    /* ─── SEARCH + FILTER ────────────────────────────────────── */
-    .grid-controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
-    .search-input { background: var(--raised); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px 7px 32px; font-family: var(--font-body); font-size: 0.82rem; color: var(--ink); width: 200px; transition: border-color 0.2s; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237e94ab' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 10px center; }
-    .search-input:focus-visible { border-color: var(--amber); outline: none; }
-    .search-input::placeholder { color: var(--muted); }
-    .district-btn { padding: 4px 11px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-family: var(--font-body); font-size: 0.7rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
-    .district-btn:hover { color: var(--text); border-color: var(--border-hi); }
-    .district-btn.active { background: var(--amber); color: var(--night); border-color: var(--amber); }
-    .n-cell.dimmed { opacity: 0.2; transform: scale(0.92); pointer-events: none; }
+.limits{columns:2 320px;column-gap:40px}
+.limits li{break-inside:avoid;margin-bottom:10px}
+.sources li{margin-bottom:8px}
+footer{padding:28px 0 48px;font-size:.92rem;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;font-weight:700;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
 
-    /* ─── NEIGHBORHOOD MAP ───────────────────────────────────── */
-    .map-wrap { display: grid; grid-template-columns: 1fr 360px; gap: 22px; align-items: start; }
-    @media (max-width: 900px) { .map-wrap { grid-template-columns: 1fr; } }
-    #neighborhood-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
-    .n-cell { aspect-ratio: 1; border-radius: 9px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.56rem; font-weight: 700; text-align: center; line-height: 1.2; padding: 4px; transition: transform var(--transition), box-shadow 0.2s, opacity 0.2s; position: relative; border: 2px solid transparent; color: white; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
-    .n-cell:hover { transform: scale(1.1); z-index: 2; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
-    .n-cell.selected { border-color: white; box-shadow: 0 0 0 3px var(--amber), 0 6px 20px rgba(0,0,0,0.4); z-index: 3; transform: scale(1.12); }
-    .n-cell .score-badge { position: absolute; top: 3px; right: 3px; background: rgba(0,0,0,0.35); border-radius: 3px; font-size: 0.5rem; padding: 1px 3px; font-family: var(--font-mono); }
-
-    /* ─── DETAIL PANEL ───────────────────────────────────────── */
-    .detail-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; position: sticky; top: 20px; }
-    .detail-header { background: var(--raised); border-bottom: 1px solid var(--border); padding: 18px 22px; }
-    .detail-header h3 { font-family: var(--font-head); font-size: 1.25rem; font-weight: 400; font-style: italic; color: var(--ink); }
-    .detail-header p { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
-    .detail-body { padding: 18px 22px; }
-    .vuln-ring-wrap { text-align: center; padding: 16px 0 6px; }
-    .vuln-ring { width: 104px; height: 104px; margin: 0 auto; position: relative; }
-    .vuln-ring svg { transform: rotate(-90deg); }
-    .vuln-ring-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--font-mono); }
-    .vuln-ring-num { font-size: 1.55rem; font-weight: 500; }
-    .vuln-ring-sub { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
-    .metric-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); }
-    .metric-row:last-of-type { border-bottom: none; }
-    .metric-label { font-size: 0.74rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
-    .metric-val { font-family: var(--font-mono); font-size: 0.95rem; font-weight: 500; color: var(--ink); }
-    .mini-bar-wrap { margin-top: 3px; }
-    .mini-bar-bg { height: 5px; background: var(--raised); border-radius: 3px; overflow: hidden; }
-    .mini-bar-fill { height: 100%; border-radius: 3px; transition: width 0.7s cubic-bezier(0.34,1.4,0.64,1); }
-    .action-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 20px; font-size: 0.72rem; font-weight: 700; margin: 3px 3px 0 0; }
-
-    /* ─── BAR CHART ──────────────────────────────────────────── */
-    .bar-chart { display: flex; flex-direction: column; gap: 9px; }
-    .bar-row { display: flex; align-items: center; gap: 11px; }
-    .bar-name { font-size: 0.72rem; font-weight: 700; width: 138px; flex-shrink: 0; line-height: 1.2; text-align: right; color: var(--text); }
-    .bar-track { flex: 1; height: 26px; background: var(--raised); border-radius: 5px; overflow: hidden; position: relative; }
-    .bar-fill { height: 100%; border-radius: 5px; transition: width 1.1s cubic-bezier(0.34,1.4,0.64,1); display: flex; align-items: center; padding-left: 9px; }
-    .bar-val { font-family: var(--font-mono); font-size: 0.72rem; color: rgba(255,255,255,0.9); font-weight: 500; }
-
-    /* ─── COMPARE BARS ───────────────────────────────────────── */
-    .compare-header { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; margin-bottom: 22px; }
-    .vs-badge { background: var(--amber); color: var(--night); width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.85rem; flex-shrink: 0; }
-    .compare-select { background: var(--raised); border: 1px solid var(--border); border-radius: 9px; padding: 9px 13px; font-family: var(--font-body); font-size: 0.88rem; color: var(--ink); cursor: pointer; width: 100%; }
-    .compare-select:focus-visible { border-color: var(--amber); }
-    .compare-bar-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-bottom: 10px; }
-    .compare-bar-left { display: flex; justify-content: flex-end; }
-    .compare-bar-right { display: flex; justify-content: flex-start; }
-    .compare-bar-label { text-align: center; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); white-space: nowrap; }
-    .cbar { height: 28px; border-radius: 5px; transition: width 1s ease; display: flex; align-items: center; }
-    .cbar.left  { justify-content: flex-end; padding-right: 9px; background: var(--amber); }
-    .cbar.right { justify-content: flex-start; padding-left: 9px; background: var(--blue); }
-    .cbar span  { font-family: var(--font-mono); font-size: 0.74rem; color: var(--night); font-weight: 600; }
-
-    /* ─── LEGEND ──────────────────────────────────────────────── */
-    .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
-    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 700; color: var(--text); }
-    .legend-dot { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; }
-
-    /* ─── POLICY GENERATOR ───────────────────────────────────── */
-    .policy-select-row { display: flex; gap: 13px; flex-wrap: wrap; margin-bottom: 22px; }
-    .policy-select-wrap { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 175px; }
-    .policy-select-wrap label { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--amber); }
-    select { padding: 9px 13px; border-radius: 9px; border: 1px solid var(--border); background: var(--raised); font-family: var(--font-body); font-size: 0.86rem; color: var(--ink); cursor: pointer; transition: border-color 0.2s; }
-    select:focus-visible { border-color: var(--amber); }
-    input[type=range] { width: 100%; accent-color: var(--amber); background: transparent; border: none; padding: 0; cursor: pointer; }
-    .range-val { font-family: var(--font-mono); font-weight: 500; font-size: 0.88rem; color: var(--amber); }
-    .generate-btn { background: var(--amber); color: var(--night); border: none; border-radius: 10px; padding: 12px 28px; font-family: var(--font-body); font-size: 0.92rem; font-weight: 800; cursor: pointer; transition: transform var(--transition), box-shadow 0.2s; letter-spacing: 0.03em; display: flex; align-items: center; gap: 9px; }
-    .generate-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(240,165,0,0.3); }
-    .generate-btn:active { transform: translateY(0); }
-    .generate-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
-    .policy-output { background: var(--raised); border: 1px solid var(--border); border-left: 4px solid var(--amber); border-radius: var(--radius); padding: 26px; margin-top: 18px; position: relative; overflow: hidden; animation: fadeUp 0.4s ease; }
-    .policy-output h3 { font-family: var(--font-head); font-size: 1.35rem; font-style: italic; margin-bottom: 18px; color: var(--amber); }
-    .policy-section { margin-bottom: 18px; }
-    .policy-section-title { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); margin-bottom: 7px; font-weight: 700; }
-    .policy-section p { font-size: 0.88rem; line-height: 1.68; color: var(--text); }
-    .policy-actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 14px; }
-    .policy-action-btn { background: rgba(240,165,0,0.1); border: 1px solid rgba(240,165,0,0.25); color: var(--amber); border-radius: 7px; padding: 7px 16px; font-family: var(--font-body); font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: background 0.2s; display: flex; align-items: center; gap: 5px; }
-    .policy-action-btn:hover { background: rgba(240,165,0,0.2); }
-
-    /* ─── EQUITY / DEVICE CARDS ───────────────────────────────── */
-    .equity-card { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid; border-radius: var(--radius); padding: 20px 22px; box-shadow: var(--shadow); }
-    .equity-card h4 { font-family: var(--font-head); font-size: 1rem; font-style: italic; margin-bottom: 5px; color: var(--ink); }
-    .equity-card p { font-size: 0.8rem; color: var(--muted); line-height: 1.55; }
-    .equity-card .score { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 500; float: right; margin-left: 14px; }
-    .tag { display: inline-block; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 10px; border-radius: 20px; margin-right: 5px; margin-top: 9px; }
-    .device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); gap: 14px; }
-    .device-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
-    .device-card .d-icon { font-size: 1.8rem; margin-bottom: 8px; display: block; }
-    .device-card h4 { font-family: var(--font-head); font-size: 0.95rem; font-style: italic; margin-bottom: 5px; color: var(--ink); }
-    .device-card p { font-size: 0.76rem; color: var(--muted); line-height: 1.5; }
-    .device-card .risk-pill { display: inline-block; margin-top: 8px; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; padding: 3px 11px; border-radius: 20px; }
-
-    /* ─── TOOLTIP ─────────────────────────────────────────────── */
-    #tooltip { position: fixed; background: var(--raised); border: 1px solid var(--border); color: var(--text); border-radius: 9px; padding: 10px 15px; font-size: 0.78rem; pointer-events: none; z-index: 999; opacity: 0; transition: opacity 0.14s; max-width: 220px; line-height: 1.55; box-shadow: var(--shadow-lg); }
-    #tooltip.visible { opacity: 1; }
-
-    /* ─── FOOTER ──────────────────────────────────────────────── */
-    footer { background: var(--surface); border-top: 1px solid var(--border); color: var(--muted); text-align: center; padding: 28px 24px; font-size: 0.76rem; margin-top: 72px; }
-    footer a { color: var(--amber); text-decoration: none; }
-    footer strong { color: var(--text); }
-
-    /* ─── UTILITIES ───────────────────────────────────────────── */
-    .section-heading { font-family: var(--font-head); font-size: 1.55rem; font-weight: 400; font-style: italic; margin-bottom: 5px; color: var(--ink); }
-    .section-sub { font-size: 0.86rem; color: var(--muted); margin-bottom: 26px; line-height: 1.6; }
-    .data-note { font-size: 0.72rem; color: var(--muted); font-style: italic; margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
-    .export-bar { display: flex; justify-content: flex-end; gap: 9px; margin-bottom: 18px; flex-wrap: wrap; }
-    .export-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 6px 14px; font-family: var(--font-body); font-size: 0.75rem; font-weight: 700; cursor: pointer; color: var(--amber); transition: all 0.2s; }
-    .export-btn:hover { background: var(--raised); border-color: var(--amber); }
-    .skip-link { position: absolute; top: -40px; left: 0; background: var(--amber); color: var(--night); padding: 8px 16px; font-weight: 700; border-radius: 0 0 8px 0; transition: top 0.2s; z-index: 9999; text-decoration: none; }
-    .skip-link:focus { top: 0; }
-    ::-webkit-scrollbar { width: 5px; }
-    ::-webkit-scrollbar-track { background: var(--surface); }
-    ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 3px; }
-    .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(13,17,23,0.3); border-top-color: var(--night); animation: spin 0.65s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    @media (max-width: 600px) { #neighborhood-grid { grid-template-columns: repeat(4,1fr); } .header-inner { flex-direction: column; } .search-input { width: 100%; } }
-
-    /* ─── PRINT ───────────────────────────────────────────────── */
-    @media print {
-      body { background: white; color: #111; }
-      body::before, .header-circuit, .nav-tabs-wrap, .skip-link, .export-bar, .generate-btn, .policy-actions, #tooltip, .toast, .data-disclaimer, .lang-toggle, .grid-controls { display: none; }
-      .section { display: block !important; page-break-inside: avoid; margin-bottom: 24px; }
-      .card { box-shadow: none; border: 1px solid #ccc; }
-      .n-cell { color: #111; text-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-      footer { border-top: 1px solid #ccc; color: #555; }
-      footer a { color: #111; }
-      .detail-panel { position: static; }
-      header { display: none; }
-    }
-  </style>
+@media(max-width:900px){.hero,.mapgrid{grid-template-columns:1fr}.facts{grid-template-columns:1fr}.fact,.fact+.fact{padding:18px 0;border-left:0;border-top:2px solid var(--ink)}.fact:first-child{border-top:0}}
+@media(max-width:600px){.wrap{padding:0 16px}select,input[type=search]{min-width:0;width:100%}.field{flex:1 1 100%}.clock{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media print{.hazard,.breaker,.controls,.console,.lang,.skip{display:none!important}section{break-inside:avoid}}
+</style>
 </head>
 <body>
-
-<a href="#main" class="skip-link">Skip to main content</a>
-<div id="tooltip" role="tooltip" aria-live="polite"></div>
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-<header>
-  <div class="lang-toggle">
-    <button class="lang-btn active" id="lang-en" type="button" aria-label="English">EN</button>
-    <button class="lang-btn" id="lang-es" type="button" aria-label="Español">ES</button>
+<a class="skip" href="#main" data-i18n="skip">Skip to main content</a>
+<div class="hazard" aria-hidden="true"></div>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 31 29H1z" fill="#ffd400" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 9l-6 10h4l-2 7 6-10h-4z" fill="#141414"/></svg>VitalGrid</div>
+    <div class="lang" role="group" aria-label="Language / Idioma">
+      <button type="button" id="lang-en" aria-pressed="true" lang="en">EN</button>
+      <button type="button" id="lang-es" aria-pressed="false" lang="es">ES</button>
+    </div>
   </div>
-  <div class="header-circuit" aria-hidden="true">
-    <svg viewBox="0 0 1440 280" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-      <line x1="0" y1="140" x2="1440" y2="140" stroke="#f0a500" stroke-width="1"/>
-      <line x1="720" y1="0" x2="720" y2="280" stroke="#4aa8d8" stroke-width="1"/>
-      <circle cx="720" cy="140" r="40" fill="none" stroke="#f0a500" stroke-width="1"/>
-      <circle cx="720" cy="140" r="80" fill="none" stroke="#4aa8d8" stroke-width="0.5"/>
-      <circle cx="720" cy="140" r="130" fill="none" stroke="#f0a500" stroke-width="0.3"/>
-      <line x1="200" y1="0" x2="200" y2="280" stroke="#4aa8d8" stroke-width="0.5"/>
-      <line x1="1240" y1="0" x2="1240" y2="280" stroke="#4aa8d8" stroke-width="0.5"/>
-      <rect x="180" y="120" width="40" height="40" fill="none" stroke="#f0a500" stroke-width="0.7"/>
-      <rect x="1220" y="120" width="40" height="40" fill="none" stroke="#f0a500" stroke-width="0.7"/>
-    </svg>
-  </div>
-  <div class="header-inner">
+  <header class="hero">
     <div>
-      <div class="logo-mark">
-        <div class="logo-icon" aria-hidden="true">⚡</div>
-        <span class="logo-text">VitalGrid</span>
-      </div>
-      <h1 data-t="h1">When the grid fails,<br>who loses <em>life support?</em></h1>
-      <p class="tagline" data-t="tagline">Power outages are climate events. For residents on ventilators, oxygen concentrators, and powered wheelchairs, they're potentially fatal. VitalGrid maps where outage risk meets medical vulnerability — before the lights go out.</p>
+      <h1 data-i18n-html="h1">When the grid fails, who loses <mark>life support?</mark></h1>
+      <p class="lede" data-i18n="lede">Thousands of Philadelphians rely on ventilators, oxygen concentrators, power wheelchairs and other equipment that runs on electricity. This map shows where they live, ZIP code by ZIP code, using federal Medicare data. Then it shows what happens when the power goes out.</p>
     </div>
-    <div class="header-stats" role="region" aria-label="Philadelphia summary statistics">
-      <div class="h-stat"><span class="h-stat-num">~500K</span><span class="h-stat-label" data-t="stat1">PA residents on<br>powered med. equipment<span class="stat-source">CMS DME claims</span></span></div>
-      <div class="h-stat"><span class="h-stat-num">26%</span><span class="h-stat-label" data-t="stat2">U.S. adults<br>with a disability<span class="stat-source">CDC, 2023</span></span></div>
-      <div class="h-stat"><span class="h-stat-num">4.2×</span><span class="h-stat-label" data-t="stat3">Elevated outage<br>death risk, device users<span class="stat-source">Klaiber et al., 2021</span></span></div>
-      <div class="h-stat"><span class="h-stat-num">72hrs</span><span class="h-stat-label" data-t="stat4">Median critical<br>device battery life<span class="stat-source">FDA/HHS advisory</span></span></div>
+    <div class="breaker">
+      <button class="switch" id="breaker" type="button" aria-pressed="false" aria-controls="console">
+        <span class="lever" aria-hidden="true"></span>
+        <span><b id="breaker-label" data-i18n="cut">Cut the power</b><span class="sub" id="breaker-sub" data-i18n="cutSub">Start the battery clock</span></span>
+      </button>
+      <small data-i18n="cutNote">Switching off dims this page and starts a clock against the battery life of typical home medical devices.</small>
     </div>
-  </div>
-</header>
-
-<main id="main">
-<div class="container" style="padding-top:36px; padding-bottom:56px;">
-
-  <div class="data-disclaimer" role="note" data-t="disclaimer"><strong>Demonstration pilot.</strong> This tool uses modeled and synthetic data — not live utility readings or real-time medical registry data. Not for emergency planning or regulatory use. <a href="https://github.com/meyeringn/vitalgrid" target="_blank" rel="noopener noreferrer">See full methodology on GitHub.</a></div>
-
-  <div class="nav-tabs-wrap">
-    <nav class="nav-tabs" role="tablist" aria-label="VitalGrid sections">
-      <button class="tab-btn active" id="tab-btn-map" role="tab" tabindex="0" aria-selected="true" aria-controls="tab-map"><span aria-hidden="true">🗺️</span> <span data-t="tabMap">Neighborhood Map</span></button>
-      <button class="tab-btn" id="tab-btn-equity" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-equity"><span aria-hidden="true">⚖️</span> <span data-t="tabEquity">Equity Analysis</span></button>
-      <button class="tab-btn" id="tab-btn-compare" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-compare"><span aria-hidden="true">📊</span> <span data-t="tabCompare">Compare</span></button>
-      <button class="tab-btn" id="tab-btn-policy" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-policy"><span aria-hidden="true">📋</span> <span data-t="tabPolicy">Policy Actions</span></button>
-      <button class="tab-btn" id="tab-btn-devices" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-devices"><span aria-hidden="true">🔌</span> <span data-t="tabDevices">Medical Devices</span></button>
-    </nav>
+  </header>
+  <div class="facts">
+    <div class="fact"><span class="n" id="f-total">—</span><p data-i18n="f1">Philadelphia Medicare beneficiaries who rely on electricity-dependent medical equipment.</p><span class="src"><a href="https://empowerprogram.hhs.gov/empowermap" data-i18n="srcEmpower">HHS emPOWER Map</a> · <span id="f-asof"></span></span></div>
+    <div class="fact"><span class="n" data-i18n="f2n">3–8 hrs</span><p data-i18n="f2">How long backup batteries last on most home medical devices.</p><span class="src"><a href="https://www.jems.com/ems-operations/power-outages-can-threaten-the-lives-of-medical-device-users-knowing-who-is-most-at-risk-will-help-cities-respond/">Asmussen &amp; Dean, The Conversation (2026)</a></span></div>
+    <div class="fact"><span class="n" data-i18n="f3n">Half+</span><p data-i18n="f3">of U.S. counties had at least one outage lasting more than 8 hours between 2018 and 2021.</p><span class="src"><a href="https://www.mississippifreepress.org/opinion-power-outages-can-threaten-the-lives-of-medical-device-users/">Dean &amp; Asmussen, Mississippi Free Press (2026)</a></span></div>
   </div>
 
-  <!-- TAB: NEIGHBORHOOD MAP -->
-  <section class="section active" id="tab-map" role="tabpanel" aria-labelledby="tab-btn-map">
-    <h2 class="section-heading" data-t="mapHeading">Philadelphia Neighborhood Vulnerability</h2>
-    <p class="section-sub" data-t="mapSub">Click any neighborhood to see composite Power Vulnerability Score. Color = combined risk level.</p>
-    <div class="legend" role="group" aria-label="Vulnerability legend">
-      <div class="legend-item"><div class="legend-dot" style="background:var(--risk-low)" aria-hidden="true"></div> <span data-t="legendLow">Low (0–39)</span></div>
-      <div class="legend-item"><div class="legend-dot" style="background:var(--risk-moderate)" aria-hidden="true"></div> <span data-t="legendMod">Moderate (40–59)</span></div>
-      <div class="legend-item"><div class="legend-dot" style="background:var(--risk-high)" aria-hidden="true"></div> <span data-t="legendHigh">High (60–79)</span></div>
-      <div class="legend-item"><div class="legend-dot" style="background:var(--risk-critical)" aria-hidden="true"></div> <span data-t="legendCrit">Critical (80–100)</span></div>
-    </div>
-    <div class="map-wrap">
-      <div class="card" style="padding:18px">
-        <p class="card-title" data-t="gridTitle">Neighborhood Vulnerability Grid</p>
-        <div class="grid-controls">
-          <input type="text" class="search-input" id="grid-search" placeholder="Search neighborhoods…" aria-label="Search neighborhoods" />
-          <div id="district-filters"></div>
-        </div>
-        <div id="neighborhood-grid" role="group" aria-label="Philadelphia neighborhoods by vulnerability score"></div>
-        <p class="data-note" data-t="gridNote">Composite PVS combines outage frequency, medical device dependency, household recovery capacity, and climate hazard exposure. Data modeled from EIA-861, CDC PLACES, CMS DME, ACS Census, and NOAA. Demonstration pilot — see GitHub for methodology.</p>
-      </div>
-      <div class="detail-panel" id="detail-panel" aria-live="polite">
-        <div class="detail-header">
-          <h3 id="detail-name" data-t="selectPrompt">Select a neighborhood</h3>
-          <p id="detail-district" data-t="selectSub">Click any cell to explore</p>
-        </div>
-        <div class="detail-body">
-          <div class="vuln-ring-wrap">
-            <div class="vuln-ring" role="img" aria-label="Vulnerability score ring">
-              <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true">
-                <circle cx="52" cy="52" r="42" fill="none" stroke="var(--raised)" stroke-width="10"/>
-                <circle cx="52" cy="52" r="42" fill="none" stroke="var(--amber)" stroke-width="10" stroke-dasharray="264" id="ring-fill" stroke-dashoffset="264" stroke-linecap="round" style="transition: stroke-dashoffset 0.75s ease, stroke 0.35s"/>
-              </svg>
-              <div class="vuln-ring-label"><span class="vuln-ring-num" id="ring-num" style="color:var(--amber)">—</span><span class="vuln-ring-sub">PV Score</span></div>
-            </div>
-          </div>
-          <div class="metric-row"><span class="metric-label"><span aria-hidden="true">⚡</span> <span data-t="mOutage">Outage Frequency</span></span><span class="metric-val" id="d-outage">—</span></div>
-          <div class="mini-bar-wrap"><div class="mini-bar-bg"><div class="mini-bar-fill" id="bar-outage" style="width:0%;background:var(--red)" role="presentation"></div></div></div>
-          <div class="metric-row" style="margin-top:8px"><span class="metric-label"><span aria-hidden="true">🫁</span> <span data-t="mMedical">Medical Dependency</span></span><span class="metric-val" id="d-medical">—</span></div>
-          <div class="mini-bar-wrap"><div class="mini-bar-bg"><div class="mini-bar-fill" id="bar-medical" style="width:0%;background:var(--amber)" role="presentation"></div></div></div>
-          <div class="metric-row" style="margin-top:8px"><span class="metric-label"><span aria-hidden="true">💸</span> <span data-t="mRecovery">Recovery Gap</span></span><span class="metric-val" id="d-recovery">—</span></div>
-          <div class="mini-bar-wrap"><div class="mini-bar-bg"><div class="mini-bar-fill" id="bar-recovery" style="width:0%;background:var(--blue)" role="presentation"></div></div></div>
-          <div class="metric-row" style="margin-top:8px"><span class="metric-label"><span aria-hidden="true">🌡️</span> <span data-t="mClimate">Climate Exposure</span></span><span class="metric-val" id="d-climate">—</span></div>
-          <div class="mini-bar-wrap"><div class="mini-bar-bg"><div class="mini-bar-fill" id="bar-climate" style="width:0%;background:var(--green)" role="presentation"></div></div></div>
-          <div class="metric-row" style="margin-top:8px"><span class="metric-label"><span aria-hidden="true">💰</span> <span data-t="mIncome">Median Income</span></span><span class="metric-val" id="d-income">—</span></div>
-          <div class="metric-row"><span class="metric-label"><span aria-hidden="true">♿</span> <span data-t="mDisability">Disabled Residents</span></span><span class="metric-val" id="d-disability">—</span></div>
-          <div id="detail-actions" style="margin-top:14px; display:none">
-            <p style="font-size:0.66rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:7px" data-t="priorityActions">Priority Actions</p>
-            <div id="action-chips"></div>
+  <main id="main">
+    <section id="map-section" aria-labelledby="map-h">
+      <h2 id="map-h" data-i18n="mapH">Where power is a medical need</h2>
+      <p class="sub" data-i18n="mapSub">Each shape is a Philadelphia ZIP code. Darker means more Medicare beneficiaries there rely on electricity-dependent equipment. Pick a ZIP code to see its numbers.</p>
+
+      <div class="console" id="console" role="region" aria-labelledby="console-h">
+        <h3 id="console-h" data-i18n="consoleH">Blackout clock</h3>
+        <div class="clock">
+          <div><span class="label" data-i18n="hoursOut">Hours without power</span><div class="lcd" id="lcd" aria-hidden="true">00:00</div></div>
+          <div>
+            <span class="label" data-i18n="typicalBattery">Typical device battery</span>
+            <div class="battery" aria-hidden="true"><div class="cells" id="cells"></div><span class="cap"></span></div>
+            <div class="zones" aria-hidden="true"><span data-i18n="z1">0–3 h: most hold</span><span data-i18n="z2">3–8 h: batteries running out</span><span data-i18n="z3">8 h+: most are dead</span></div>
           </div>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- TAB: EQUITY -->
-  <section class="section" id="tab-equity" role="tabpanel" aria-labelledby="tab-btn-equity">
-    <h2 class="section-heading" data-t="eqHeading">Equity Gap Analysis</h2>
-    <p class="section-sub" data-t="eqSub">Power vulnerability correlates strongly with income, disability prevalence, and race. FEMA and utilities plan for average households. These neighborhoods are not average.</p>
-    <div class="export-bar">
-      <button class="export-btn" id="btn-print" type="button"><span aria-hidden="true">🖨️</span> <span data-t="btnPrint">Print Report</span></button>
-      <button class="export-btn" id="btn-csv" type="button"><span aria-hidden="true">📥</span> <span data-t="btnCSV">Download CSV</span></button>
-      <button class="export-btn" id="btn-copy" type="button"><span aria-hidden="true">📋</span> <span data-t="btnCopy">Copy Data</span></button>
-    </div>
-    <div class="grid-2" style="margin-bottom:20px">
-      <div class="card"><p class="card-title" data-t="eqBarTitle">Power Vulnerability Score by Neighborhood</p><div id="equity-bar-chart" class="bar-chart" role="img" aria-label="Bar chart of 18 highest-vulnerability neighborhoods"></div></div>
-      <div class="card"><p class="card-title" data-t="eqScatterTitle">Income vs. Medical Dependency</p><canvas id="scatter-canvas" width="400" height="260" role="img" aria-label="Scatter plot: each dot is a Philadelphia neighborhood. X-axis is median income, y-axis is medical device dependency. Dot size = Disabled population share. Red = critical vulnerability."></canvas><p class="data-note" data-t="scatterNote">Each dot = one neighborhood. Size = Disabled population share. Red = critical vulnerability score.</p></div>
-    </div>
-    <div class="grid-3" style="margin-bottom:20px" id="equity-summary-cards"></div>
-    <div class="card"><p class="card-title" data-t="impactTitle">What a City-Level Pre-Notification Program Would Mean</p><div id="impact-bars" class="bar-chart" role="img" aria-label="Projected impact bars"></div></div>
-  </section>
-
-  <!-- TAB: COMPARE -->
-  <section class="section" id="tab-compare" role="tabpanel" aria-labelledby="tab-btn-compare">
-    <h2 class="section-heading" data-t="compHeading">Side-by-Side Neighborhood Comparison</h2>
-    <p class="section-sub" data-t="compSub">Compare any two neighborhoods across six vulnerability dimensions.</p>
-    <div class="card">
-      <div class="compare-header">
-        <div><label for="compare-left" class="visually-hidden">First neighborhood</label><select class="compare-select" id="compare-left"></select></div>
-        <div class="vs-badge" aria-hidden="true">VS</div>
-        <div><label for="compare-right" class="visually-hidden">Second neighborhood</label><select class="compare-select" id="compare-right"></select></div>
-      </div>
-      <div id="compare-body" role="region" aria-label="Comparison results"></div>
-    </div>
-  </section>
-
-  <!-- TAB: POLICY -->
-  <section class="section" id="tab-policy" role="tabpanel" aria-labelledby="tab-btn-policy">
-    <h2 class="section-heading" data-t="polHeading">Policy Action Generator</h2>
-    <p class="section-sub" data-t="polSub">Select a neighborhood and intervention type to generate data-driven recommendations ready for utility engagement, council testimony, or emergency management planning.</p>
-    <div class="card">
-      <div class="policy-select-row">
-        <div class="policy-select-wrap"><label for="pol-neighborhood" data-t="polLabelNbhd">Neighborhood</label><select id="pol-neighborhood"></select></div>
-        <div class="policy-select-wrap"><label for="pol-type" data-t="polLabelType">Intervention Type</label>
-          <select id="pol-type">
-            <option value="prenotify" data-t-opt="optPrenotify">Utility Pre-Notification Program</option>
-            <option value="backup" data-t-opt="optBackup">Community Backup Power Hubs</option>
-            <option value="registry" data-t-opt="optRegistry">Medical Needs Registry</option>
-            <option value="evacuation" data-t-opt="optEvac">Accessible Evacuation Planning</option>
-            <option value="resilience" data-t-opt="optResilience">Neighborhood Resilience Center</option>
-          </select>
+        <div class="timeline">
+          <label for="hours" class="label" data-i18n="scrub">Move the clock</label>
+          <input type="range" id="hours" min="0" max="12" step="0.25" value="0">
+          <button class="btn solid" type="button" id="play" data-i18n="play">Play</button>
+          <button class="btn" type="button" id="restore" data-i18n="restore">Restore power</button>
         </div>
-        <div class="policy-select-wrap"><label for="pol-budget"><span data-t="polLabelBudget">Budget Scale</span>: <span class="range-val" id="pol-budget-val">$500K</span></label><input type="range" id="pol-budget" min="1" max="10" value="5" step="1" aria-valuetext="$500K" /></div>
-        <div style="display:flex;align-items:flex-end"><button class="generate-btn" id="gen-btn" type="button"><span id="gen-btn-text" data-t="btnGenerate">Generate Recommendation</span> <span aria-hidden="true">⚡</span></button></div>
+        <p class="readout" id="readout" aria-live="polite"></p>
+        <p class="note" data-i18n="clockNote">Illustration, not a forecast. It assumes backup batteries run out evenly between hour 3 and hour 8, which is the range researchers report for most home devices. Real devices, chargers and households vary.</p>
       </div>
-      <div id="policy-output-wrap"></div>
-    </div>
-  </section>
 
-  <!-- TAB: DEVICES -->
-  <section class="section" id="tab-devices" role="tabpanel" aria-labelledby="tab-btn-devices">
-    <h2 class="section-heading" data-t="devHeading">Medical Devices &amp; Outage Risk</h2>
-    <p class="section-sub" data-t="devSub">For hundreds of thousands of Pennsylvanians, electricity is not a convenience — it's a medical necessity. These are the devices at stake when the grid fails.</p>
-    <div class="grid-2" style="margin-bottom:22px">
-      <div class="card"><p class="card-title" data-t="devWhyTitle">Why Outages Are a Disability Emergency</p><div id="device-why" class="device-grid"></div></div>
-      <div class="card"><p class="card-title" data-t="devChartTitle">Medical Dependency × Outage Risk by Neighborhood</p><canvas id="device-canvas" width="400" height="320" role="img" aria-label="Bubble chart: x = outage frequency, y = medical dependency, size = Disabled population share"></canvas></div>
-    </div>
-    <div class="card"><p class="card-title" data-t="devBarTitle">Compound Vulnerability Index — Top 16 Neighborhoods</p><div id="device-risk-bars" class="bar-chart" style="gap:7px" role="img" aria-label="Top 16 neighborhoods by compound vulnerability"></div><p class="data-note" data-t="devBarNote">Compound Vulnerability combines outage frequency, medical device dependency, recovery capacity, disability prevalence, and climate exposure. Higher = more urgent for pre-notification and resilience planning.</p></div>
-  </section>
+      <div class="controls">
+        <div class="field"><label for="zip" class="label" data-i18n="findZip">Find your ZIP code</label><input type="search" id="zip" inputmode="numeric" autocomplete="postal-code" list="ziplist" placeholder="19147"><datalist id="ziplist"></datalist></div>
+        <div class="field"><label for="layer" class="label" data-i18n="showLabel">Show</label>
+          <select id="layer">
+            <option value="dme" data-i18n="lDme">All electricity-dependent equipment</option>
+            <option value="o2" data-i18n="lO2">…and also using oxygen services</option>
+            <option value="hh" data-i18n="lHh">…and also using home health care</option>
+            <option value="esrd" data-i18n="lEsrd">…and also on facility dialysis</option>
+          </select></div>
+        <fieldset><legend class="label" data-i18n="measure">Measure</legend>
+          <div class="seg"><label><input type="radio" name="metric" value="count" checked> <span data-i18n="mCount">People</span></label><label><input type="radio" name="metric" value="rate"> <span data-i18n="mRate">Per 1,000 on Medicare</span></label></div></fieldset>
+        <span class="status" id="status" role="status"><i aria-hidden="true"></i><span id="status-text" data-i18n="loading">Loading live data…</span></span>
+      </div>
+
+      <div class="mapgrid">
+        <div>
+          <div class="mapbox" id="mapbox" role="img" aria-label="Map loading"><div class="mapmsg" data-i18n="mapLoading">Loading the map…</div></div>
+          <ul class="legend" id="legend" aria-label="Map legend"></ul>
+        </div>
+        <aside class="detail" aria-live="polite" aria-labelledby="d-zip">
+          <header><span class="label" data-i18n="zipLabel">ZIP code</span><h3 id="d-zip">—</h3></header>
+          <div class="body" id="d-body"><p data-i18n="pick">Pick a ZIP code on the map, search above, or use the table below.</p></div>
+        </aside>
+      </div>
+
+      <details class="tbl" id="tbl">
+        <summary data-i18n="tableSum">Table of every ZIP code (same data as the map)</summary>
+        <div class="scroll"><table id="table"><caption class="sr-only" data-i18n="tableCap">Medicare beneficiaries relying on electricity-dependent equipment, by Philadelphia ZIP code</caption><thead></thead><tbody></tbody></table></div>
+        <p style="padding:0 16px 12px"><button class="btn" type="button" id="csv" data-i18n="csv">Download CSV</button></p>
+      </details>
+    </section>
+
+    <section aria-labelledby="act-h">
+      <h2 id="act-h" data-i18n="actH">What would help</h2>
+      <p class="sub" data-i18n="actSub">Five things city agencies, utilities and Council can do. Each is backed by the sources at the bottom of this page.</p>
+      <div class="cols" id="actions"></div>
+      <div class="testimony">
+        <h3 data-i18n="testH">Testimony starter for your ZIP code</h3>
+        <p class="note" data-i18n="testNote">Built from the ZIP code you picked. Edit it into your own words before you use it.</p>
+        <blockquote id="testimony"></blockquote>
+        <button class="btn solid" type="button" id="copy" data-i18n="copy">Copy text</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="dev-h">
+      <h2 id="dev-h" data-i18n="devH">What stops when the power stops</h2>
+      <p class="sub" data-i18n="devSub">Some of the equipment counted in the emPOWER data, and what an outage means for the person using it.</p>
+      <ul class="devices" id="devices"></ul>
+    </section>
+
+    <section aria-labelledby="lim-h">
+      <h2 id="lim-h" data-i18n="limH">What this data can and can't tell you</h2>
+      <ul class="limits" id="limits"></ul>
+    </section>
+
+    <section aria-labelledby="src-h" style="border-bottom:0">
+      <h2 id="src-h" data-i18n="srcH">Sources</h2>
+      <ol class="sources">
+        <li><a href="https://empowerprogram.hhs.gov/about-empowermap.html">HHS emPOWER Program, About the emPOWER Map</a></li>
+        <li><a href="https://empowerprogram.hhs.gov/empower-rest.html">HHS emPOWER REST Service</a> (<a href="https://services2.arcgis.com/ZQ4jTQn6k7VPXEwO/arcgis/rest/services/HHS_emPOWER_REST_Service_Public/FeatureServer">FeatureServer</a>)</li>
+        <li><a href="https://empowerprogram.hhs.gov/Optional-De-Identified-Dataset-Job-Aid.pdf">HHS emPOWER, De-Identified Dataset Job Aid</a> <span data-i18n="srcMask">(masking of counts from 1 to 10)</span></li>
+        <li><a href="https://www.jems.com/ems-operations/power-outages-can-threaten-the-lives-of-medical-device-users-knowing-who-is-most-at-risk-will-help-cities-respond/">Asmussen &amp; Dean, “Power outages can threaten the lives of medical device users,” The Conversation, via JEMS (March 2026)</a></li>
+        <li><a href="https://www.mississippifreepress.org/opinion-power-outages-can-threaten-the-lives-of-medical-device-users/">Dean &amp; Asmussen, Mississippi Free Press (2026)</a></li>
+      </ol>
+    </section>
+  </main>
+  <footer>
+    <p><strong>VitalGrid</strong> · <span data-i18n="footBy">Built in Philadelphia by</span> <a href="https://github.com/meyeringn">Nico Meyering</a> · <span data-i18n="footPart">Part of the Vibe Coding for Climate Justice portfolio.</span></p>
+    <p data-i18n="footNot">Not an emergency service. If someone's life-sustaining equipment has lost power, call 911.</p>
+    <p><a href="https://github.com/meyeringn/vitalgrid" data-i18n="footCode">Source code and methodology on GitHub</a></p>
+  </footer>
 </div>
-</main>
-
-<footer>
-  <p><strong>VitalGrid — Power Outage Vulnerability Index</strong> &nbsp;|&nbsp; Philadelphia, PA</p>
-  <p style="margin-top:5px" data-t="footerBy">Part of the <em>Vibe Coding for Climate Action</em> portfolio by <a href="https://github.com/meyeringn" target="_blank" rel="noopener noreferrer">Nico Meyering</a>. Data modeled from EIA-861, CDC PLACES, CMS DME, ACS Census, and NOAA climate indices.</p>
-  <p style="margin-top:7px; font-size:0.68rem" data-t="footerDisclaimer">Demonstration pilot using synthetic data. Not for regulatory use. <a href="https://github.com/meyeringn/vitalgrid" target="_blank" rel="noopener noreferrer">github.com/meyeringn/vitalgrid</a></p>
-</footer>
+<div class="tip" id="tip" aria-hidden="true"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+(()=>{'use strict';
+/* ═══ DATA ════════════════════════════════════════════════════════
+   Snapshot of the HHS emPOWER REST Service, layer 1 (ZIP level), FIPS 42101,
+   retrieved 2026-11-28. Used only if the live service can't be reached.
+   Columns: zip, Medicare beneficiaries, electricity-dependent DME, +oxygen, +home health, +facility dialysis.
+   emPOWER shows any count from 1 to 10 as 11. */
+const SNAP_DATE='2026-11-28';
+const SNAPSHOT=[[19101,232,11,11,0,11],[19102,943,20,11,11,0],[19103,5407,165,17,39,11],[19104,4739,284,38,39,11],[19106,3332,92,11,17,0],[19107,2742,89,11,15,11],[19111,11296,484,66,93,21],[19112,11,0,0,0,0],[19114,7220,369,58,57,11],[19115,8136,326,62,56,11],[19116,7689,340,69,65,11],[19118,2827,57,11,11,11],[19119,6338,207,20,34,11],[19120,10505,458,55,77,28],[19121,5208,404,43,66,30],[19122,2916,203,26,30,13],[19123,2506,138,12,18,11],[19124,9524,572,86,64,32],[19125,2690,134,12,18,11],[19126,3470,140,24,16,11],[19127,509,19,11,11,11],[19128,6458,232,38,22,11],[19129,1845,65,11,11,11],[19130,4353,160,15,32,11],[19131,8944,482,58,82,25],[19132,6798,469,61,80,35],[19133,4225,263,26,40,16],[19134,8031,465,64,56,18],[19135,4658,275,42,34,11],[19136,5676,268,46,33,11],[19137,1579,90,15,13,0],[19138,6712,330,48,41,17],[19139,7696,456,54,73,24],[19140,9557,563,76,74,28],[19141,6633,364,39,47,20],[19142,4201,220,20,39,13],[19143,11562,650,89,106,46],[19144,8267,456,38,58,27],[19145,8666,404,43,76,24],[19146,5373,259,28,50,11],[19147,5941,197,20,32,11],[19148,8070,370,54,46,11],[19149,6613,249,34,37,11],[19150,6386,228,23,35,17],[19151,5924,262,36,43,15],[19152,6814,282,47,53,11],[19153,2556,125,11,21,11],[19154,6693,336,38,44,11]];
+const FS='https://services2.arcgis.com/ZQ4jTQn6k7VPXEwO/arcgis/rest/services/HHS_emPOWER_REST_Service_Public/FeatureServer/1';
+const FIELDS={dme:'Power_Dependent_Devices_DME',o2:'O2_Services_Any_DME',hh:'Home_Health_Services_Any_DME',esrd:'Facility_ESRD_Dialysis_Any_DME'};
 
-/* ═══════════════════════════════════════════════════════════
-   BILINGUAL TRANSLATIONS
-═══════════════════════════════════════════════════════════ */
-let currentLang = 'en';
-const T = {
-  h1:           { en: 'When the grid fails,<br>who loses <em>life support?</em>', es: 'Cuando la red falla,<br>¿quién pierde el <em>soporte vital?</em>' },
-  tagline:      { en: 'Power outages are climate events. For residents on ventilators, oxygen concentrators, and powered wheelchairs, they\'re potentially fatal. VitalGrid maps where outage risk meets medical vulnerability — before the lights go out.', es: 'Los apagones son eventos climáticos. Para residentes con ventiladores, concentradores de oxígeno y sillas de ruedas eléctricas, pueden ser fatales. VitalGrid mapea dónde el riesgo de apagón se cruza con la vulnerabilidad médica — antes de que se vayan las luces.' },
-  stat1:        { en: 'PA residents on<br>powered med. equipment<span class="stat-source">CMS DME claims</span>', es: 'Residentes de PA con<br>equipo médico eléctrico<span class="stat-source">CMS DME claims</span>' },
-  stat2:        { en: 'U.S. adults<br>with a disability<span class="stat-source">CDC, 2023</span>', es: 'Adultos en EE.UU.<br>con una discapacidad<span class="stat-source">CDC, 2023</span>' },
-  stat3:        { en: 'Elevated outage<br>death risk, device users<span class="stat-source">Klaiber et al., 2021</span>', es: 'Riesgo elevado de muerte<br>en apagones, usuarios de equipos<span class="stat-source">Klaiber et al., 2021</span>' },
-  stat4:        { en: 'Median critical<br>device battery life<span class="stat-source">FDA/HHS advisory</span>', es: 'Vida mediana de batería<br>de dispositivos críticos<span class="stat-source">FDA/HHS advisory</span>' },
-  disclaimer:   { en: '<strong>Demonstration pilot.</strong> This tool uses modeled and synthetic data — not live utility readings or real-time medical registry data. Not for emergency planning or regulatory use. <a href="https://github.com/meyeringn/vitalgrid" target="_blank" rel="noopener noreferrer">See full methodology on GitHub.</a>', es: '<strong>Piloto demostrativo.</strong> Esta herramienta usa datos modelados y sintéticos — no lecturas reales de servicios públicos ni registros médicos en tiempo real. No es para planificación de emergencias ni uso regulatorio. <a href="https://github.com/meyeringn/vitalgrid" target="_blank" rel="noopener noreferrer">Ver metodología completa en GitHub.</a>' },
-  tabMap:       { en: 'Neighborhood Map', es: 'Mapa de Vecindarios' },
-  tabEquity:    { en: 'Equity Analysis', es: 'Análisis de Equidad' },
-  tabCompare:   { en: 'Compare', es: 'Comparar' },
-  tabPolicy:    { en: 'Policy Actions', es: 'Acciones de Política' },
-  tabDevices:   { en: 'Medical Devices', es: 'Dispositivos Médicos' },
-  mapHeading:   { en: 'Philadelphia Neighborhood Vulnerability', es: 'Vulnerabilidad por Vecindario en Filadelfia' },
-  mapSub:       { en: 'Click any neighborhood to see composite Power Vulnerability Score. Color = combined risk level.', es: 'Haga clic en cualquier vecindario para ver el Puntaje de Vulnerabilidad Eléctrica. Color = nivel de riesgo combinado.' },
-  legendLow:    { en: 'Low (0–39)', es: 'Bajo (0–39)' },
-  legendMod:    { en: 'Moderate (40–59)', es: 'Moderado (40–59)' },
-  legendHigh:   { en: 'High (60–79)', es: 'Alto (60–79)' },
-  legendCrit:   { en: 'Critical (80–100)', es: 'Crítico (80–100)' },
-  gridTitle:    { en: 'Neighborhood Vulnerability Grid', es: 'Cuadrícula de Vulnerabilidad por Vecindario' },
-  gridNote:     { en: 'Composite PVS combines outage frequency, medical device dependency, household recovery capacity, and climate hazard exposure. Data modeled from EIA-861, CDC PLACES, CMS DME, ACS Census, and NOAA. Demonstration pilot — see GitHub for methodology.', es: 'El PVS compuesto combina frecuencia de apagones, dependencia de dispositivos médicos, capacidad de recuperación del hogar y exposición a riesgos climáticos. Datos modelados de EIA-861, CDC PLACES, CMS DME, ACS Census y NOAA. Piloto demostrativo — ver metodología en GitHub.' },
-  selectPrompt: { en: 'Select a neighborhood', es: 'Seleccione un vecindario' },
-  selectSub:    { en: 'Click any cell to explore', es: 'Haga clic en cualquier celda' },
-  mOutage:      { en: 'Outage Frequency', es: 'Frecuencia de Apagones' },
-  mMedical:     { en: 'Medical Dependency', es: 'Dependencia Médica' },
-  mRecovery:    { en: 'Recovery Gap', es: 'Brecha de Recuperación' },
-  mClimate:     { en: 'Climate Exposure', es: 'Exposición Climática' },
-  mIncome:      { en: 'Median Income', es: 'Ingreso Mediano' },
-  mDisability:  { en: 'Disabled Residents', es: 'Residentes Discapacitados' },
-  priorityActions: { en: 'Priority Actions', es: 'Acciones Prioritarias' },
-  eqHeading:    { en: 'Equity Gap Analysis', es: 'Análisis de Brecha de Equidad' },
-  eqSub:        { en: 'Power vulnerability correlates strongly with income, disability prevalence, and race. FEMA and utilities plan for average households. These neighborhoods are not average.', es: 'La vulnerabilidad eléctrica se correlaciona fuertemente con ingresos, prevalencia de discapacidad y raza. FEMA y las empresas de servicios planifican para hogares promedio. Estos vecindarios no son promedio.' },
-  btnPrint:     { en: 'Print Report', es: 'Imprimir Informe' },
-  btnCSV:       { en: 'Download CSV', es: 'Descargar CSV' },
-  btnCopy:      { en: 'Copy Data', es: 'Copiar Datos' },
-  eqBarTitle:   { en: 'Power Vulnerability Score by Neighborhood', es: 'Puntaje de Vulnerabilidad Eléctrica por Vecindario' },
-  eqScatterTitle: { en: 'Income vs. Medical Dependency', es: 'Ingresos vs. Dependencia Médica' },
-  scatterNote:  { en: 'Each dot = one neighborhood. Size = Disabled population share. Red = critical vulnerability score.', es: 'Cada punto = un vecindario. Tamaño = proporción de población Discapacitada. Rojo = puntaje de vulnerabilidad crítico.' },
-  impactTitle:  { en: 'What a City-Level Pre-Notification Program Would Mean', es: 'Lo Que Significaría un Programa de Pre-Notificación a Nivel Municipal' },
-  compHeading:  { en: 'Side-by-Side Neighborhood Comparison', es: 'Comparación de Vecindarios Lado a Lado' },
-  compSub:      { en: 'Compare any two neighborhoods across six vulnerability dimensions.', es: 'Compare dos vecindarios en seis dimensiones de vulnerabilidad.' },
-  polHeading:   { en: 'Policy Action Generator', es: 'Generador de Acciones de Política' },
-  polSub:       { en: 'Select a neighborhood and intervention type to generate data-driven recommendations ready for utility engagement, council testimony, or emergency management planning.', es: 'Seleccione un vecindario y tipo de intervención para generar recomendaciones basadas en datos, listas para presentar ante empresas de servicios, testimonios ante el concejo o planificación de gestión de emergencias.' },
-  polLabelNbhd: { en: 'Neighborhood', es: 'Vecindario' },
-  polLabelType: { en: 'Intervention Type', es: 'Tipo de Intervención' },
-  polLabelBudget: { en: 'Budget Scale', es: 'Escala de Presupuesto' },
-  btnGenerate:  { en: 'Generate Recommendation', es: 'Generar Recomendación' },
-  optPrenotify: { en: 'Utility Pre-Notification Program', es: 'Programa de Pre-Notificación' },
-  optBackup:    { en: 'Community Backup Power Hubs', es: 'Centros Comunitarios de Energía de Respaldo' },
-  optRegistry:  { en: 'Medical Needs Registry', es: 'Registro de Necesidades Médicas' },
-  optEvac:      { en: 'Accessible Evacuation Planning', es: 'Planificación de Evacuación Accesible' },
-  optResilience:{ en: 'Neighborhood Resilience Center', es: 'Centro de Resiliencia Vecinal' },
-  devHeading:   { en: 'Medical Devices & Outage Risk', es: 'Dispositivos Médicos y Riesgo de Apagones' },
-  devSub:       { en: 'For hundreds of thousands of Pennsylvanians, electricity is not a convenience — it\'s a medical necessity. These are the devices at stake when the grid fails.', es: 'Para cientos de miles de residentes de Pensilvania, la electricidad no es una comodidad — es una necesidad médica. Estos son los dispositivos en riesgo cuando la red falla.' },
-  devWhyTitle:  { en: 'Why Outages Are a Disability Emergency', es: 'Por Qué los Apagones Son una Emergencia de Discapacidad' },
-  devChartTitle:{ en: 'Medical Dependency × Outage Risk by Neighborhood', es: 'Dependencia Médica × Riesgo de Apagón por Vecindario' },
-  devBarTitle:  { en: 'Compound Vulnerability Index — Top 16 Neighborhoods', es: 'Índice de Vulnerabilidad Compuesta — 16 Vecindarios Principales' },
-  devBarNote:   { en: 'Compound Vulnerability combines outage frequency, medical device dependency, recovery capacity, disability prevalence, and climate exposure. Higher = more urgent for pre-notification and resilience planning.', es: 'La Vulnerabilidad Compuesta combina frecuencia de apagones, dependencia de dispositivos médicos, capacidad de recuperación, prevalencia de discapacidad y exposición climática. Mayor = más urgente para pre-notificación y planificación de resiliencia.' },
-  footerBy:     { en: 'Part of the <em>Vibe Coding for Climate Action</em> portfolio by <a href="https://github.com/meyeringn" target="_blank" rel="noopener noreferrer">Nico Meyering</a>. Data modeled from EIA-861, CDC PLACES, CMS DME, ACS Census, and NOAA climate indices.', es: 'Parte del portafolio <em>Vibe Coding for Climate Action</em> por <a href="https://github.com/meyeringn" target="_blank" rel="noopener noreferrer">Nico Meyering</a>. Datos modelados de EIA-861, CDC PLACES, CMS DME, ACS Census e índices climáticos de NOAA.' },
-  footerDisclaimer: { en: 'Demonstration pilot using synthetic data. Not for regulatory use. <a href="https://github.com/meyeringn/vitalgrid" target="_blank" rel="noopener noreferrer">github.com/meyeringn/vitalgrid</a>', es: 'Piloto demostrativo con datos sintéticos. No para uso regulatorio. <a href="https://github.com/meyeringn/vitalgrid" target="_blank" rel="noopener noreferrer">github.com/meyeringn/vitalgrid</a>' },
-  riskCritical: { en: 'Critical', es: 'Crítico' },
-  riskHigh:     { en: 'High', es: 'Alto' },
-  riskModerate: { en: 'Moderate', es: 'Moderado' },
-  riskLow:      { en: 'Low', es: 'Bajo' },
-  allDistricts: { en: 'All', es: 'Todos' },
-  searchPlaceholder: { en: 'Search neighborhoods…', es: 'Buscar vecindarios…' },
-  copied:       { en: 'Data copied as TSV — paste into Excel or Google Sheets.', es: 'Datos copiados como TSV — pegue en Excel o Google Sheets.' },
-  policyCopied: { en: 'Policy text copied to clipboard.', es: 'Texto de política copiado al portapapeles.' },
+/* ═══ TEXT (English / Español) ═══ */
+const T={
+skip:{en:'Skip to main content',es:'Saltar al contenido principal'},
+h1:{en:'When the grid fails, who loses <mark>life support?</mark>',es:'Cuando la red falla, ¿quién pierde el <mark>soporte vital?</mark>'},
+lede:{en:'Thousands of Philadelphians rely on ventilators, oxygen concentrators, power wheelchairs and other equipment that runs on electricity. This map shows where they live, ZIP code by ZIP code, using federal Medicare data. Then it shows what happens when the power goes out.',es:'Miles de residentes de Filadelfia dependen de ventiladores, concentradores de oxígeno, sillas de ruedas eléctricas y otros equipos que funcionan con electricidad. Este mapa muestra dónde viven, código postal por código postal, con datos federales de Medicare. Luego muestra qué pasa cuando se va la luz.'},
+cut:{en:'Cut the power',es:'Cortar la luz'},cutSub:{en:'Start the battery clock',es:'Iniciar el reloj de batería'},
+restoreBig:{en:'Power is out',es:'Sin electricidad'},restoreSub:{en:'Press to restore power',es:'Presione para restaurar la luz'},
+cutNote:{en:'Switching off dims this page and starts a clock against the battery life of typical home medical devices.',es:'Al apagar, esta página se oscurece y comienza un reloj contra la duración de batería de los equipos médicos caseros típicos.'},
+f1:{en:'Philadelphia Medicare beneficiaries who rely on electricity-dependent medical equipment.',es:'Beneficiarios de Medicare en Filadelfia que dependen de equipo médico eléctrico.'},
+srcEmpower:{en:'HHS emPOWER Map',es:'Mapa HHS emPOWER'},
+f2n:{en:'3–8 hrs',es:'3–8 h'},f2:{en:'How long backup batteries last on most home medical devices.',es:'Lo que dura la batería de respaldo de la mayoría de los equipos médicos caseros.'},
+f3n:{en:'Half+',es:'Más de la mitad'},f3:{en:'of U.S. counties had at least one outage lasting more than 8 hours between 2018 and 2021.',es:'de los condados de EE. UU. tuvo al menos un apagón de más de 8 horas entre 2018 y 2021.'},
+mapH:{en:'Where power is a medical need',es:'Donde la electricidad es una necesidad médica'},
+mapSub:{en:'Each shape is a Philadelphia ZIP code. Darker means more Medicare beneficiaries there rely on electricity-dependent equipment. Pick a ZIP code to see its numbers.',es:'Cada forma es un código postal de Filadelfia. Más oscuro significa más beneficiarios de Medicare que dependen de equipo eléctrico. Elija un código postal para ver sus cifras.'},
+consoleH:{en:'Blackout clock',es:'Reloj del apagón'},hoursOut:{en:'Hours without power',es:'Horas sin electricidad'},typicalBattery:{en:'Typical device battery',es:'Batería típica del equipo'},
+z1:{en:'0–3 h: most hold',es:'0–3 h: la mayoría aguanta'},z2:{en:'3–8 h: batteries running out',es:'3–8 h: las baterías se agotan'},z3:{en:'8 h+: most are dead',es:'8 h+: la mayoría se agotó'},
+scrub:{en:'Move the clock',es:'Mover el reloj'},play:{en:'Play',es:'Reproducir'},pause:{en:'Pause',es:'Pausar'},restore:{en:'Restore power',es:'Restaurar la luz'},
+clockNote:{en:'Illustration, not a forecast. It assumes backup batteries run out evenly between hour 3 and hour 8, which is the range researchers report for most home devices. Real devices, chargers and households vary.',es:'Ilustración, no pronóstico. Supone que las baterías se agotan de forma pareja entre la hora 3 y la hora 8, el rango que reportan los investigadores para la mayoría de los equipos caseros. Los equipos, cargadores y hogares reales varían.'},
+findZip:{en:'Find your ZIP code',es:'Busque su código postal'},showLabel:{en:'Show',es:'Mostrar'},
+lDme:{en:'All electricity-dependent equipment',es:'Todo equipo médico eléctrico'},lO2:{en:'…and also using oxygen services',es:'…y además con servicios de oxígeno'},lHh:{en:'…and also using home health care',es:'…y además con atención médica en casa'},lEsrd:{en:'…and also on facility dialysis',es:'…y además en diálisis en centro'},
+measure:{en:'Measure',es:'Medida'},mCount:{en:'People',es:'Personas'},mRate:{en:'Per 1,000 on Medicare',es:'Por cada 1,000 en Medicare'},
+loading:{en:'Loading live data…',es:'Cargando datos en vivo…'},mapLoading:{en:'Loading the map…',es:'Cargando el mapa…'},
+live:{en:'Live from HHS emPOWER',es:'En vivo de HHS emPOWER'},upd:{en:'service updated',es:'servicio actualizado'},snap:{en:'Live service unreachable. Showing saved snapshot from',es:'Servicio en vivo no disponible. Mostrando copia guardada del'},
+noMap:{en:'Map shapes couldn’t load from the federal service. Every ZIP code is still in the table below.',es:'No se pudieron cargar las formas del mapa del servicio federal. Todos los códigos postales están en la tabla de abajo.'},
+zipLabel:{en:'ZIP code',es:'Código postal'},pick:{en:'Pick a ZIP code on the map, search above, or use the table below.',es:'Elija un código postal en el mapa, búsquelo arriba o use la tabla de abajo.'},
+tableSum:{en:'Table of every ZIP code (same data as the map)',es:'Tabla de todos los códigos postales (mismos datos que el mapa)'},tableCap:{en:'Medicare beneficiaries relying on electricity-dependent equipment, by Philadelphia ZIP code',es:'Beneficiarios de Medicare que dependen de equipo eléctrico, por código postal de Filadelfia'},
+csv:{en:'Download CSV',es:'Descargar CSV'},
+actH:{en:'What would help',es:'Qué ayudaría'},actSub:{en:'Five things city agencies, utilities and Council can do. Each is backed by the sources at the bottom of this page.',es:'Cinco cosas que pueden hacer las agencias de la ciudad, las compañías de luz y el Concejo. Cada una se apoya en las fuentes al final de esta página.'},
+testH:{en:'Testimony starter for your ZIP code',es:'Borrador de testimonio para su código postal'},testNote:{en:'Built from the ZIP code you picked. Edit it into your own words before you use it.',es:'Hecho con el código postal que eligió. Póngalo en sus propias palabras antes de usarlo.'},
+copy:{en:'Copy text',es:'Copiar texto'},copied:{en:'Copied',es:'Copiado'},
+devH:{en:'What stops when the power stops',es:'Lo que se detiene cuando se va la luz'},devSub:{en:'Some of the equipment counted in the emPOWER data, and what an outage means for the person using it.',es:'Parte del equipo contado en los datos de emPOWER, y lo que un apagón significa para quien lo usa.'},
+limH:{en:'What this data can and can’t tell you',es:'Lo que estos datos pueden y no pueden decir'},
+srcH:{en:'Sources',es:'Fuentes'},srcMask:{en:'(masking of counts from 1 to 10)',es:'(enmascaramiento de cifras de 1 a 10)'},
+footBy:{en:'Built in Philadelphia by',es:'Hecho en Filadelfia por'},footPart:{en:'Part of the Vibe Coding for Climate Justice portfolio.',es:'Parte del portafolio Vibe Coding for Climate Justice.'},
+footNot:{en:'Not an emergency service. If someone’s life-sustaining equipment has lost power, call 911.',es:'No es un servicio de emergencia. Si el equipo de soporte vital de alguien perdió la electricidad, llame al 911.'},
+footCode:{en:'Source code and methodology on GitHub',es:'Código y metodología en GitHub'},
+people:{en:'people',es:'personas'},perK:{en:'per 1,000 on Medicare',es:'por cada 1,000 en Medicare'},
+dmeRow:{en:'Electricity-dependent equipment',es:'Equipo médico eléctrico'},o2Row:{en:'…also using oxygen services',es:'…además con oxígeno'},hhRow:{en:'…also using home health care',es:'…además con atención en casa'},esrdRow:{en:'…also on facility dialysis',es:'…además en diálisis'},medRow:{en:'All Medicare beneficiaries',es:'Todos los beneficiarios de Medicare'},
+rank:{en:'Rank among Philadelphia ZIP codes',es:'Lugar entre los códigos postales de Filadelfia'},
+masked:{en:'1–11 (small counts are masked)',es:'1–11 (cifras pequeñas enmascaradas)'},na:{en:'not enough data',es:'datos insuficientes'},
+mapAria:{en:'Map of {n} Philadelphia ZIP codes shaded by {what}. Highest: {zip} with {val}. Every value is in the table below.',es:'Mapa de {n} códigos postales de Filadelfia sombreados por {what}. Más alto: {zip} con {val}. Todos los valores están en la tabla de abajo.'},
+legendLow:{en:'Fewer',es:'Menos'},legendHigh:{en:'More',es:'Más'},
+readHold:{en:'Most backup batteries are still running. Hour {h}.',es:'La mayoría de las baterías aún funciona. Hora {h}.'},
+readRun:{en:'Hour {h}: an estimated <strong>{n}</strong> of {tot} Philadelphians in this count may have run out of battery.',es:'Hora {h}: unas <strong>{n}</strong> de {tot} personas en este conteo podrían haberse quedado sin batería.'},
+readZip:{en:' In ZIP {zip}: about {n}.',es:' En el código {zip}: unas {n}.'},
 };
-function t(key) { return T[key]?.[currentLang] || T[key]?.en || key; }
+let lang='en';const t=k=>(T[k]?.[lang])??T[k]?.en??k;
+const fmt=n=>Math.round(n).toLocaleString(lang==='es'?'es-US':'en-US');
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(_,k)=>o[k]);
 
-function applyLang() {
-  document.documentElement.lang = currentLang === 'es' ? 'es' : 'en';
-  document.querySelectorAll('[data-t]').forEach(el => {
-    const key = el.getAttribute('data-t');
-    if (T[key]) el.innerHTML = T[key][currentLang] || T[key].en;
-  });
-  document.querySelectorAll('[data-t-opt]').forEach(el => {
-    const key = el.getAttribute('data-t-opt');
-    if (T[key]) el.textContent = T[key][currentLang] || T[key].en;
-  });
-  const search = document.getElementById('grid-search');
-  if (search) search.placeholder = t('searchPlaceholder');
-  document.getElementById('lang-en').classList.toggle('active', currentLang === 'en');
-  document.getElementById('lang-es').classList.toggle('active', currentLang === 'es');
-  // Re-render dynamic content if already rendered
-  if (devicesRendered) { devicesRendered = false; renderDevicesTab(); }
-}
-
-/* ═══════════════════════════════════════════════════════════
-   DATA
-═══════════════════════════════════════════════════════════ */
-const neighborhoods = [
-  { name: 'Chestnut Hill',      district: 'Northwest', outage: 22, medical: 24, recovery: 18, climate: 28, income: 98, disability: 8,  pctNonWhite: 18 },
-  { name: 'Mt. Airy',           district: 'Northwest', outage: 28, medical: 30, recovery: 26, climate: 32, income: 72, disability: 10, pctNonWhite: 52 },
-  { name: 'Roxborough',         district: 'Northwest', outage: 32, medical: 28, recovery: 24, climate: 34, income: 68, disability: 11, pctNonWhite: 28 },
-  { name: 'Manayunk',           district: 'Northwest', outage: 36, medical: 29, recovery: 30, climate: 35, income: 62, disability: 9,  pctNonWhite: 24 },
-  { name: 'East Falls',         district: 'Northwest', outage: 34, medical: 27, recovery: 25, climate: 33, income: 74, disability: 8,  pctNonWhite: 30 },
-  { name: 'Germantown',         district: 'Northwest', outage: 55, medical: 58, recovery: 60, climate: 52, income: 38, disability: 16, pctNonWhite: 78 },
-  { name: 'Mayfair',            district: 'Northeast', outage: 44, medical: 48, recovery: 42, climate: 45, income: 52, disability: 13, pctNonWhite: 42 },
-  { name: 'Northeast Philly',   district: 'Northeast', outage: 40, medical: 44, recovery: 38, climate: 42, income: 58, disability: 12, pctNonWhite: 34 },
-  { name: 'Oxford Circle',      district: 'Northeast', outage: 62, medical: 65, recovery: 68, climate: 58, income: 40, disability: 17, pctNonWhite: 68 },
-  { name: 'Frankford',          district: 'Northeast', outage: 72, medical: 70, recovery: 76, climate: 65, income: 34, disability: 19, pctNonWhite: 72 },
-  { name: 'Rhawnhurst',         district: 'Northeast', outage: 42, medical: 46, recovery: 40, climate: 44, income: 55, disability: 13, pctNonWhite: 38 },
-  { name: 'Holmesburg',         district: 'Northeast', outage: 45, medical: 49, recovery: 44, climate: 46, income: 54, disability: 12, pctNonWhite: 40 },
-  { name: 'Kensington',         district: 'North',     outage: 88, medical: 84, recovery: 92, climate: 80, income: 18, disability: 28, pctNonWhite: 82 },
-  { name: 'Fairhill',           district: 'North',     outage: 91, medical: 87, recovery: 95, climate: 82, income: 15, disability: 30, pctNonWhite: 95 },
-  { name: 'Hunting Park',       district: 'North',     outage: 85, medical: 80, recovery: 88, climate: 76, income: 20, disability: 26, pctNonWhite: 91 },
-  { name: 'Strawberry Mans.',   district: 'North',     outage: 82, medical: 79, recovery: 86, climate: 74, income: 24, disability: 24, pctNonWhite: 88 },
-  { name: 'Nicetown',           district: 'North',     outage: 83, medical: 81, recovery: 87, climate: 75, income: 22, disability: 25, pctNonWhite: 90 },
-  { name: 'Tioga',              district: 'North',     outage: 78, medical: 75, recovery: 82, climate: 70, income: 26, disability: 23, pctNonWhite: 88 },
-  { name: 'West Philly / UC',   district: 'West',      outage: 76, medical: 74, recovery: 80, climate: 68, income: 35, disability: 18, pctNonWhite: 74 },
-  { name: 'Cobbs Creek',        district: 'West',      outage: 68, medical: 66, recovery: 72, climate: 62, income: 36, disability: 17, pctNonWhite: 86 },
-  { name: 'Mantua',             district: 'West',      outage: 80, medical: 78, recovery: 84, climate: 72, income: 28, disability: 22, pctNonWhite: 89 },
-  { name: 'Carroll Park',       district: 'West',      outage: 74, medical: 72, recovery: 78, climate: 66, income: 28, disability: 22, pctNonWhite: 88 },
-  { name: 'Overbrook',          district: 'West',      outage: 52, medical: 54, recovery: 50, climate: 48, income: 42, disability: 15, pctNonWhite: 78 },
-  { name: 'Wynnefield',         district: 'West',      outage: 48, medical: 50, recovery: 46, climate: 46, income: 48, disability: 13, pctNonWhite: 68 },
-  { name: 'Grays Ferry',        district: 'South',     outage: 72, medical: 70, recovery: 75, climate: 64, income: 28, disability: 22, pctNonWhite: 78 },
-  { name: 'Southwest Philly',   district: 'South',     outage: 82, medical: 80, recovery: 86, climate: 75, income: 26, disability: 24, pctNonWhite: 88 },
-  { name: 'Eastwick',           district: 'South',     outage: 64, medical: 62, recovery: 68, climate: 58, income: 38, disability: 16, pctNonWhite: 72 },
-  { name: 'Passyunk',           district: 'South',     outage: 42, medical: 44, recovery: 40, climate: 40, income: 68, disability: 10, pctNonWhite: 34 },
-  { name: 'South Philly',       district: 'South',     outage: 48, medical: 50, recovery: 46, climate: 44, income: 44, disability: 14, pctNonWhite: 46 },
-  { name: 'Center City',        district: 'Center',    outage: 20, medical: 18, recovery: 15, climate: 22, income: 92, disability: 8,  pctNonWhite: 30 },
-  { name: 'Fairmount',          district: 'Center',    outage: 30, medical: 26, recovery: 22, climate: 28, income: 82, disability: 9,  pctNonWhite: 26 },
-  { name: 'Fishtown',           district: 'Center',    outage: 35, medical: 30, recovery: 28, climate: 32, income: 80, disability: 9,  pctNonWhite: 20 },
-  { name: 'Northern Liberties', district: 'Center',    outage: 32, medical: 28, recovery: 24, climate: 30, income: 88, disability: 8,  pctNonWhite: 22 },
-  { name: 'Brewerytown',        district: 'Center',    outage: 55, medical: 52, recovery: 56, climate: 50, income: 52, disability: 13, pctNonWhite: 60 },
-  { name: 'Spring Garden',      district: 'Center',    outage: 38, medical: 34, recovery: 30, climate: 34, income: 76, disability: 9,  pctNonWhite: 28 },
+const ACTIONS=[
+ {en:['Make utility medical lists work in outages','Most utilities keep lists of households with medical devices and are supposed to notify them before shutoffs. Ask PECO how its list is used to warn people before planned outages and to check on them during long ones, and how residents sign up.'],
+  es:['Que las listas médicas de la compañía de luz funcionen en apagones','La mayoría de las compañías de luz tienen listas de hogares con equipos médicos y deben avisarles antes de cortes. Pregúntele a PECO cómo usa su lista para avisar antes de cortes planificados y para verificar a las personas durante cortes largos, y cómo inscribirse.']},
+ {en:['Put charging within reach','Libraries, rec centers and other trusted buildings with backup power can keep devices charged. They only help if they are step-free, staffed, reachable by transit and paratransit, and close to the ZIP codes that need them most.'],
+  es:['Poner la carga al alcance','Bibliotecas, centros recreativos y otros edificios con energía de respaldo pueden mantener cargados los equipos. Solo ayudan si no tienen escalones, tienen personal, se llega en transporte público y paratránsito, y están cerca de los códigos postales que más los necesitan.']},
+ {en:['Plan with the real numbers','The public emPOWER map shows totals like the ones on this page. Health departments and emergency managers can request a more detailed emPOWER planning dataset to prepare outreach before a storm.'],
+  es:['Planificar con las cifras reales','El mapa público de emPOWER muestra totales como los de esta página. Los departamentos de salud y de manejo de emergencias pueden pedir un conjunto de datos de planificación más detallado para preparar el alcance antes de una tormenta.']},
+ {en:['Protect renters','Researchers found renters who use medical devices face some of the highest risk. They often can’t add solar or permanent backup power because that decision belongs to the landlord.'],
+  es:['Proteger a los inquilinos','Los investigadores encontraron que los inquilinos que usan equipos médicos enfrentan uno de los riesgos más altos. A menudo no pueden instalar paneles solares ni energía de respaldo porque esa decisión es del dueño.']},
+ {en:['Let Disabled residents lead the plan','The people who use this equipment know where plans break: the elevator that stops, the charger that needs an outlet, the paratransit trip that can’t be booked in time. Put them at the table.'],
+  es:['Que las personas con discapacidad dirijan el plan','Quienes usan este equipo saben dónde fallan los planes: el ascensor que se detiene, el cargador que necesita un enchufe, el viaje de paratránsito que no se puede reservar a tiempo. Deles un lugar en la mesa.']},
 ];
+const DEVICES={en:[['Ventilators and BiPAP','Breathing support that cannot simply pause. Users depend on the device’s battery and backup plan the moment the power drops.'],['Oxygen concentrators','Make oxygen from room air using electricity. Without power, users depend on tanks or batteries until those run out.'],['Power wheelchairs and scooters','Without charging, a person can lose the ability to leave home, reach a cooling center or evacuate.'],['Home dialysis and infusion pumps','Treatments that run on a schedule. A long outage can mean missed or interrupted treatment.'],['Suction machines and nebulizers','Clear airways and deliver medicine. Some have batteries, many plug into the wall.'],['Communication devices and hearing technology','AAC devices, cochlear implant processors and hearing aids need charging. Losing them during an emergency can cut a person off from alerts and help.']],
+ es:[['Ventiladores y BiPAP','Apoyo respiratorio que no puede pausarse. Los usuarios dependen de la batería y del plan de respaldo desde el momento en que se va la luz.'],['Concentradores de oxígeno','Producen oxígeno del aire con electricidad. Sin luz, los usuarios dependen de tanques o baterías hasta que se agoten.'],['Sillas de ruedas eléctricas y scooters','Sin carga, una persona puede perder la capacidad de salir de casa, llegar a un centro de enfriamiento o evacuar.'],['Diálisis en casa y bombas de infusión','Tratamientos con horario. Un apagón largo puede significar un tratamiento perdido o interrumpido.'],['Aspiradores y nebulizadores','Limpian las vías respiratorias y dan medicina. Algunos tienen batería; muchos se conectan a la pared.'],['Equipos de comunicación y audición','Los equipos de comunicación aumentativa, procesadores de implantes cocleares y audífonos necesitan carga. Perderlos en una emergencia puede dejar a una persona sin alertas ni ayuda.']]};
+const LIMITS={en:['<strong>Medicare only.</strong> These counts include Medicare beneficiaries, who are people 65 and older plus Disabled people under 65 who qualify. They leave out children, people covered only by Medicaid or private insurance, and people with no coverage. The real number is higher.','<strong>Small numbers are masked.</strong> To protect privacy, emPOWER shows any count from 1 to 10 as 11. On this page, 11 means “1 to 11.”','<strong>ZIP codes, not neighborhoods.</strong> ZIP codes cross neighborhood lines. Some, like 19112 at the Navy Yard, have almost no residents.','<strong>No outage risk score.</strong> There is no public ZIP-level data on how often the power goes out in Philadelphia, so this page does not invent one. It shows who depends on power, not where the grid is weakest.','<strong>The blackout clock is an illustration.</strong> It uses the 3-to-8-hour battery range researchers report for most home devices, spread evenly. It is not a forecast for any person.','<strong>Earlier versions</strong> of VitalGrid used modeled scores for neighborhoods. Those have been retired in favor of the federal data shown here.'],
+ es:['<strong>Solo Medicare.</strong> Estas cifras incluyen a beneficiarios de Medicare: personas de 65 años o más y personas con discapacidad menores de 65 que califican. No incluyen a niños, a quienes solo tienen Medicaid o seguro privado, ni a quienes no tienen cobertura. La cifra real es mayor.','<strong>Las cifras pequeñas están enmascaradas.</strong> Para proteger la privacidad, emPOWER muestra cualquier cifra de 1 a 10 como 11. En esta página, 11 significa “de 1 a 11”.','<strong>Códigos postales, no vecindarios.</strong> Los códigos postales cruzan los límites de los vecindarios. Algunos, como el 19112 en el Navy Yard, casi no tienen residentes.','<strong>Sin puntaje de riesgo de apagón.</strong> No hay datos públicos por código postal sobre la frecuencia de apagones en Filadelfia, así que esta página no inventa uno. Muestra quién depende de la electricidad, no dónde la red es más débil.','<strong>El reloj del apagón es una ilustración.</strong> Usa el rango de 3 a 8 horas de batería que reportan los investigadores, repartido de forma pareja. No es un pronóstico para ninguna persona.','<strong>Versiones anteriores</strong> de VitalGrid usaban puntajes modelados por vecindario. Se retiraron a favor de los datos federales que se muestran aquí.']};
 
-function pvScore(n) { return Math.round(n.outage * 0.35 + n.medical * 0.35 + n.recovery * 0.30); }
-function riskLevel(score) {
-  if (score >= 80) return { level: 'critical', label: t('riskCritical'), color: '#b83232' };
-  if (score >= 60) return { level: 'high',     label: t('riskHigh'),     color: '#e05252' };
-  if (score >= 40) return { level: 'moderate', label: t('riskModerate'), color: '#f0a500' };
-  return               { level: 'low',      label: t('riskLow'),      color: '#3db87a' };
-}
-function riskColor(score) { return riskLevel(score).color; }
+/* ═══ STATE ═══ */
+let rows=[],shapes=null,asof=SNAP_DATE,source='snap',layer='dme',metric='count',sel=null,sortKey='val',sortDir=-1,hours=0,timer=null,powered=true;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fromSnapshot(){return SNAPSHOT.map(r=>({zip:String(r[0]),med:r[1],dme:r[2],o2:r[3],hh:r[4],esrd:r[5]}))}
+function value(r,l=layer,m=metric){const v=r[l];if(m==='rate')return r.med>=200?v/r.med*1000:null;return v}
+function show(r,l=layer,m=metric){const v=value(r,l,m);if(v===null)return t('na');if(m==='count'&&v===11)return '1–11';return m==='rate'?v.toFixed(1):fmt(v)}
 
-/* ─── TOAST ───────────────────────────────────────────────── */
-function showToast(msg) { const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('visible'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('visible'), 3000); }
-
-/* ─── TOOLTIP ─────────────────────────────────────────────── */
-const tip = document.getElementById('tooltip');
-function showTip(e, html) { tip.innerHTML = html; tip.classList.add('visible'); moveTip(e); }
-function moveTip(e) { tip.style.left = Math.min(e.clientX+14, innerWidth-236)+'px'; tip.style.top = Math.min(e.clientY+14, innerHeight-110)+'px'; }
-function hideTip() { tip.classList.remove('visible'); }
-
-/* ─── TAB SWITCHING + URL HASH ────────────────────────────── */
-const tabMap = { map:'tab-btn-map', equity:'tab-btn-equity', compare:'tab-btn-compare', policy:'tab-btn-policy', devices:'tab-btn-devices' };
-function switchTab(id, pushState) {
-  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected','false'); b.setAttribute('tabindex','-1'); });
-  document.getElementById('tab-'+id).classList.add('active');
-  const btn = document.getElementById(tabMap[id]);
-  if (btn) { btn.classList.add('active'); btn.setAttribute('aria-selected','true'); btn.setAttribute('tabindex','0'); }
-  if (pushState !== false) history.replaceState(null, '', '#'+id);
-  if (id==='equity') renderEquityTab(); if (id==='compare') renderCompareTab(); if (id==='policy') renderPolicyTab(); if (id==='devices') renderDevicesTab();
-}
-
-/* ─── NEIGHBORHOOD GRID ───────────────────────────────────── */
-let selectedIdx = null, activeDistrict = null;
-
-function buildGrid() {
-  const grid = document.getElementById('neighborhood-grid');
-  grid.innerHTML = '';
-  neighborhoods.forEach((n, i) => {
-    const score = pvScore(n), risk = riskLevel(score);
-    const cell = document.createElement('div');
-    cell.className = 'n-cell'; cell.dataset.idx = i; cell.dataset.district = n.district; cell.dataset.name = n.name.toLowerCase();
-    cell.style.background = risk.color + 'cc';
-    cell.setAttribute('role','button'); cell.setAttribute('tabindex','0');
-    cell.setAttribute('aria-label', n.name+': PV Score '+score+', '+risk.label);
-    cell.innerHTML = '<span style="font-size:0.53rem;line-height:1.2">'+n.name+'</span><span class="score-badge">'+score+'</span>';
-    cell.addEventListener('click', () => selectNeighborhood(i));
-    cell.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){e.preventDefault();selectNeighborhood(i);} });
-    cell.addEventListener('mouseenter', e => showTip(e, '<strong style="color:#e8f0f8">'+n.name+'</strong><br>District: '+n.district+'<br>PV Score: <strong style="color:'+risk.color+'">'+score+' — '+risk.label+'</strong><br>Outage: '+n.outage+'<br>Med. Dep.: '+n.medical+'<br>Disability: '+n.disability+'%'));
-    cell.addEventListener('mousemove', moveTip);
-    cell.addEventListener('mouseleave', hideTip);
-    grid.appendChild(cell);
-  });
-  buildDistrictFilters();
+/* ═══ LIVE DATA ═══ */
+async function load(){
+  rows=fromSnapshot();
+  try{
+    const q=new URLSearchParams({where:"FIPS_Code='42101'",outFields:'Zip_Code,Medicare_Benes,'+Object.values(FIELDS).join(','),returnGeometry:'true',outSR:'4326',geometryPrecision:'5',maxAllowableOffset:'0.0002',f:'json'});
+    const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),12000);
+    const [res,meta]=await Promise.all([fetch(FS+'/query?'+q,{signal:ctl.signal}),fetch(FS+'?f=json',{signal:ctl.signal}).catch(()=>null)]);
+    clearTimeout(to);const j=await res.json();if(!j.features?.length)throw new Error('empty');
+    shapes={};rows=j.features.map(f=>{const a=f.attributes;shapes[a.Zip_Code]=f.geometry?.rings||null;return{zip:a.Zip_Code,med:a.Medicare_Benes,dme:a[FIELDS.dme],o2:a[FIELDS.o2],hh:a[FIELDS.hh],esrd:a[FIELDS.esrd]}}).filter(r=>r.zip);
+    source='live';
+    try{const m=meta&&await meta.json();const d=m?.editingInfo?.dataLastEditDate;if(d)asof=new Date(d).toISOString().slice(0,10);else asof=null}catch(e){asof=null}
+  }catch(e){source='snap';shapes=null;asof=SNAP_DATE}
+  rows.sort((a,b)=>a.zip.localeCompare(b.zip));
+  $('#ziplist').innerHTML=rows.map(r=>`<option value="${r.zip}">`).join('');
+  const qz=new URLSearchParams(location.search).get('zip');
+  sel=rows.find(r=>r.zip===qz)?.zip||[...rows].sort((a,b)=>b.dme-a.dme)[0].zip;
+  renderAll();
 }
 
-function buildDistrictFilters() {
-  const districts = ['All', ...new Set(neighborhoods.map(n => n.district))];
-  document.getElementById('district-filters').innerHTML = districts.map(d =>
-    '<button class="district-btn'+(d==='All'?' active':'')+'" data-district="'+d+'" type="button">'+
-    (d==='All' ? t('allDistricts') : d)+'</button>'
-  ).join('');
-  document.querySelectorAll('.district-btn').forEach(btn => btn.addEventListener('click', () => {
-    const d = btn.dataset.district;
-    activeDistrict = d === 'All' ? null : d;
-    document.querySelectorAll('.district-btn').forEach(b => b.classList.toggle('active', b === btn));
-    filterGrid();
-  }));
+/* ═══ MAP ═══ */
+const RAMP_ON=['var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)'];
+const RAMP_OFF=['#2a2622','#4a3022','#7a3420','#b8401f','#ff6b5e'];
+function breaks(){const vals=rows.map(r=>value(r)).filter(v=>v!==null).sort((a,b)=>a-b);return [.2,.4,.6,.8].map(p=>vals[Math.floor(p*(vals.length-1))])}
+function cls(v,b){if(v===null)return -1;let i=0;while(i<b.length&&v>b[i])i++;return i}
+function drawMap(){
+  const box=$('#mapbox');
+  if(!shapes){box.innerHTML=`<div class="mapmsg">${t('noMap')}</div>`;box.setAttribute('aria-label',t('noMap'));$('#legend').innerHTML='';return}
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  Object.values(shapes).forEach(rs=>rs&&rs.forEach(ring=>ring.forEach(([x,y])=>{minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)})));
+  const k=Math.cos((minY+maxY)/2*Math.PI/180),W=1000,sc=W/((maxX-minX)*k),H=Math.round((maxY-minY)*sc);
+  const P=([x,y])=>`${((x-minX)*k*sc).toFixed(1)},${((maxY-y)*sc).toFixed(1)}`;
+  const b=breaks(),ramp=powered?RAMP_ON:RAMP_OFF,frac=failFrac();
+  const paths=rows.filter(r=>shapes[r.zip]).map(r=>{const d=shapes[r.zip].map(ring=>'M'+ring.map(P).join('L')+'Z').join('');const c=cls(value(r),b);
+    const op=powered?1:(.25+.75*frac);
+    return `<path d="${d}" data-zip="${r.zip}" fill="${c<0?'url(#hatch)':ramp[c]}" fill-opacity="${c<0?1:op}" fill-rule="evenodd" class="${r.zip===sel?'sel':''}"><title>${r.zip}: ${show(r)}</title></path>`}).join('');
+  box.innerHTML=`<svg viewBox="-6 -6 ${W+12} ${H+12}" aria-hidden="true" focusable="false"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${powered?'#fffdf7':'#151515'}"/><line x1="0" y1="0" x2="0" y2="6" stroke="${powered?'#8a857a':'#4b473f'}" stroke-width="2"/></pattern></defs>${paths}${rows.filter(r=>r.zip===sel&&shapes[r.zip]).map(r=>`<path d="${shapes[r.zip].map(ring=>'M'+ring.map(P).join('L')+'Z').join('')}" fill="none" stroke="${powered?'#141414':'#ffb000'}" stroke-width="4" vector-effect="non-scaling-stroke" pointer-events="none"/>`).join('')}</svg>`;
+  const top=[...rows].filter(r=>value(r)!==null).sort((a,c)=>value(c)-value(a))[0];
+  box.setAttribute('aria-label',fill(t('mapAria'),{n:rows.length,what:$('#layer').selectedOptions[0].textContent+' ('+(metric==='rate'?t('perK'):t('people'))+')',zip:top.zip,val:show(top)}));
+  const lab=[`≤ ${fmtB(b[0])}`,`${fmtB(b[0])}–${fmtB(b[1])}`,`${fmtB(b[1])}–${fmtB(b[2])}`,`${fmtB(b[2])}–${fmtB(b[3])}`,`> ${fmtB(b[3])}`];
+  $('#legend').innerHTML=lab.map((l,i)=>`<li><i style="background:${ramp[i]}"></i>${l}${i===0?' · '+t('legendLow'):i===4?' · '+t('legendHigh'):''}</li>`).join('')+`<li><i style="background:url(#hatch);background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line) 3px 5px)"></i>${t('na')}</li>`;
+  $$('#mapbox path[data-zip]').forEach(p=>{p.addEventListener('click',()=>pick(p.dataset.zip,true));p.addEventListener('mousemove',e=>tipOn(e,p.dataset.zip));p.addEventListener('mouseleave',tipOff)});
 }
+const fmtB=v=>metric==='rate'?v.toFixed(1):fmt(v);
+const tip=$('#tip');
+function tipOn(e,zip){const r=rows.find(x=>x.zip===zip);tip.innerHTML=`<strong>${zip}</strong><br>${show(r)} ${metric==='rate'?t('perK'):t('people')}`;tip.style.left=Math.min(e.clientX+14,innerWidth-250)+'px';tip.style.top=(e.clientY+14)+'px';tip.classList.add('on')}
+function tipOff(){tip.classList.remove('on')}
 
-function filterGrid() {
-  const q = (document.getElementById('grid-search').value || '').toLowerCase();
-  document.querySelectorAll('.n-cell').forEach(cell => {
-    const name = cell.dataset.name, dist = cell.dataset.district;
-    const matchSearch = !q || name.includes(q);
-    const matchDistrict = !activeDistrict || dist === activeDistrict;
-    cell.classList.toggle('dimmed', !(matchSearch && matchDistrict));
-  });
+/* ═══ DETAIL, TABLE, ACTIONS ═══ */
+function rankOf(r){const s=[...rows].filter(x=>value(x)!==null).sort((a,b)=>value(b)-value(a));const i=s.findIndex(x=>x.zip===r.zip);return i<0?'—':`${i+1} / ${s.length}`}
+function detail(){const r=rows.find(x=>x.zip===sel);if(!r)return;$('#d-zip').textContent=r.zip;
+  const rate=value(r,'dme','rate');
+  $('#d-body').innerHTML=`<div class="big">${show(r,'dme','count')}</div><p style="margin:4px 0 0">${t('dmeRow')}${rate!==null?` · <b>${rate.toFixed(1)}</b> ${t('perK')}`:''}</p>
+  <ul class="rows"><li><span>${t('o2Row')}</span><b>${show(r,'o2','count')}</b></li><li><span>${t('hhRow')}</span><b>${show(r,'hh','count')}</b></li><li><span>${t('esrdRow')}</span><b>${show(r,'esrd','count')}</b></li><li><span>${t('medRow')}</span><b>${fmt(r.med)}</b></li><li><span>${t('rank')}</span><b>${rankOf(r)}</b></li></ul>
+  ${!powered?`<p class="readout" style="margin-top:12px">${zipFail(r)}</p>`:''}<p class="note" style="margin-top:12px">${lang==='es'?'“1–11” significa que la cifra real está entre 1 y 11.':'“1–11” means the real count is between 1 and 11.'}</p>`;
+  testimony();
 }
-
-function selectNeighborhood(i) {
-  const n = neighborhoods[i], score = pvScore(n), risk = riskLevel(score);
-  selectedIdx = i;
-  document.querySelectorAll('.n-cell').forEach((c,j) => c.classList.toggle('selected', j===i));
-  document.getElementById('detail-name').textContent = n.name;
-  document.getElementById('detail-name').removeAttribute('data-t');
-  document.getElementById('detail-district').textContent = n.district + ' District';
-  document.getElementById('detail-district').removeAttribute('data-t');
-  document.getElementById('d-outage').textContent = n.outage+' / 100';
-  document.getElementById('d-medical').textContent = n.medical+' / 100';
-  document.getElementById('d-recovery').textContent = n.recovery+' / 100';
-  document.getElementById('d-climate').textContent = n.climate+' / 100';
-  document.getElementById('d-income').textContent = '$'+n.income+'K median';
-  document.getElementById('d-disability').textContent = n.disability+'% of residents';
-  setTimeout(() => {
-    document.getElementById('bar-outage').style.width = n.outage+'%';
-    document.getElementById('bar-medical').style.width = n.medical+'%';
-    document.getElementById('bar-recovery').style.width = n.recovery+'%';
-    document.getElementById('bar-climate').style.width = n.climate+'%';
-  }, 60);
-  const circ = 264, off = circ - (score/100)*circ;
-  const ring = document.getElementById('ring-fill'); ring.style.strokeDashoffset = off; ring.style.stroke = risk.color;
-  const num = document.getElementById('ring-num'); num.textContent = score; num.style.color = risk.color;
-  document.getElementById('action-chips').innerHTML = getActions(n,score).map(a =>
-    '<span class="action-chip" style="background:'+a.color+'18;color:'+a.color+';border:1px solid '+a.color+'38"><span aria-hidden="true">'+a.icon+'</span> '+a.label+'</span>'
-  ).join('');
-  document.getElementById('detail-actions').style.display = 'block';
-  setTimeout(() => document.getElementById('detail-panel').scrollIntoView({behavior:'smooth',block:'nearest'}), 100);
+function table(){const cols=[['zip',t('zipLabel')],['dme',t('dmeRow')],['rate',t('perK')],['o2',t('o2Row')],['hh',t('hhRow')],['esrd',t('esrdRow')],['med',t('medRow')]];
+  $('#table thead').innerHTML='<tr>'+cols.map(([k,l])=>`<th scope="col" aria-sort="${sortKey===k?(sortDir<0?'descending':'ascending'):'none'}"><button type="button" data-sort="${k}">${l}${sortKey===k?(sortDir<0?' ▼':' ▲'):''}</button></th>`).join('')+'</tr>';
+  const get=(r,k)=>k==='zip'?+r.zip:k==='rate'?(value(r,'dme','rate')??-1):k==='val'?r.dme:r[k];
+  const s=[...rows].sort((a,b)=>(get(a,sortKey)-get(b,sortKey))*sortDir);
+  $('#table tbody').innerHTML=s.map(r=>`<tr class="${r.zip===sel?'sel':''}"><td><a href="?zip=${r.zip}#map-section" data-zip="${r.zip}">${r.zip}</a></td><td>${show(r,'dme','count')}</td><td>${show(r,'dme','rate')}</td><td>${show(r,'o2','count')}</td><td>${show(r,'hh','count')}</td><td>${show(r,'esrd','count')}</td><td>${fmt(r.med)}</td></tr>`).join('');
+  $$('#table [data-sort]').forEach(b=>b.onclick=()=>{const k=b.dataset.sort;if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=k==='zip'?1:-1}table();$(`#table [data-sort="${k}"]`).focus()});
+  $$('#table a[data-zip]').forEach(a=>a.onclick=e=>{e.preventDefault();pick(a.dataset.zip,true);$('#map-section').scrollIntoView({behavior:reduce?'auto':'smooth'})});
 }
+function actions(){$('#actions').innerHTML=ACTIONS.map((a,i)=>`<article><span class="num" aria-hidden="true">0${i+1}</span><h3>${a[lang][0]}</h3><p>${a[lang][1]}</p></article>`).join('');
+  $('#devices').innerHTML=DEVICES[lang].map(d=>`<li><h3>${d[0]}</h3><p style="margin:0">${d[1]}</p></li>`).join('');
+  $('#limits').innerHTML=LIMITS[lang].map(l=>`<li>${l}</li>`).join('');}
+function testimony(){const r=rows.find(x=>x.zip===sel);if(!r)return;const n=show(r,'dme','count'),date=asof||(lang==='es'?'el mes más reciente':'the latest month');
+  $('#testimony').textContent=lang==='es'?
+`En el código postal ${r.zip}, ${n} beneficiarios de Medicare dependen de equipo médico eléctrico, según el programa federal HHS emPOWER (servicio actualizado: ${date}). La cifra real es mayor, porque no incluye a niños ni a personas sin Medicare.\n\nLos investigadores reportan que la mayoría de los equipos médicos caseros tienen baterías de respaldo de 3 a 8 horas. Un apagón más largo que eso es una emergencia médica para mis vecinos.\n\nPido que [agencia / compañía de luz] [acción específica], y que las personas con discapacidad que usan este equipo ayuden a diseñar el plan.`:
+`In ZIP code ${r.zip}, ${n} Medicare beneficiaries rely on electricity-dependent medical equipment, according to the federal HHS emPOWER program (service last updated ${date}). The real number is higher, because the count leaves out children and people who aren’t on Medicare.\n\nResearchers report that most home medical devices have backup batteries that last 3 to 8 hours. An outage longer than that is a medical emergency for my neighbors.\n\nI am asking [agency / utility] to [specific action], and to include Disabled residents who use this equipment in designing the plan.`}
 
-function getActions(n, score) {
-  const a = [];
-  if(n.outage>=70)     a.push({icon:'⚡',label:currentLang==='es'?'Pre-Notificación':'Utility Pre-Notification',color:'#e05252'});
-  if(n.medical>=70)    a.push({icon:'🫁',label:currentLang==='es'?'Registro Médico Prioritario':'Medical Registry Priority',color:'#f0a500'});
-  if(n.recovery>=70)   a.push({icon:'💸',label:currentLang==='es'?'Fondo de Recuperación':'Recovery Fund Target',color:'#b83232'});
-  if(n.disability>=20) a.push({icon:'♿',label:currentLang==='es'?'Planificación Accesible':'Accessible Planning',color:'#4aa8d8'});
-  if(score>=80)        a.push({icon:'🔴',label:currentLang==='es'?'Respuesta de Emergencia':'Emergency Response Priority',color:'#b83232'});
-  if(!a.length)        a.push({icon:'✅',label:currentLang==='es'?'Mantener Monitoreo':'Maintain Monitoring',color:'#3db87a'});
-  return a;
+/* ═══ BLACKOUT ═══ */
+function failFrac(){return Math.max(0,Math.min(1,(hours-3)/5))}
+function hhmm(h){const m=Math.round(h*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+function zipFail(r){const f=failFrac();if(!f)return fill(t('readHold'),{h:hhmm(hours)});return fill(t('readZip'),{zip:r.zip,n:fmt(r.dme*f)}).trim()}
+function clock(){const f=failFrac(),tot=rows.reduce((a,r)=>a+r.dme,0);$('#lcd').textContent=hhmm(hours);
+  const full=Math.round(12*(hours<=3?1:Math.max(0,1-(hours-3)/5)));$('#cells').innerHTML=Array.from({length:12},(_,i)=>`<i class="${i<full?'full':''}"></i>`).join('');
+  $('#cells').style.color=hours<3?'#5fd27a':hours<8?'#ffb000':'#ff6b5e';
+  const r=rows.find(x=>x.zip===sel);
+  $('#readout').innerHTML=f?fill(t('readRun'),{h:hhmm(hours),n:fmt(tot*f),tot:fmt(tot)})+(r?fill(t('readZip'),{zip:r.zip,n:fmt(r.dme*f)}):''):fill(t('readHold'),{h:hhmm(hours)});
+  $('#hours').setAttribute('aria-valuetext',hhmm(hours)+(lang==='es'?' horas':' hours'));
 }
+function setPower(on){powered=on;document.documentElement.classList.toggle('blackout',!on);$('#breaker').setAttribute('aria-pressed',String(!on));
+  $('#breaker-label').textContent=on?t('cut'):t('restoreBig');$('#breaker-sub').textContent=on?t('cutSub'):t('restoreSub');
+  if(on){stop();hours=0;$('#hours').value=0}else if(!reduce)play();
+  clock();drawMap();detail();
+  if(!on)$('#console').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});}
+function play(){stop();if(hours>=12)hours=0;$('#play').textContent=t('pause');timer=setInterval(()=>{hours=Math.min(12,hours+.25);$('#hours').value=hours;clock();drawMap();detail();if(hours>=12)stop()},500)}
+function stop(){clearInterval(timer);timer=null;$('#play').textContent=t('play')}
 
-/* ═══ EQUITY TAB ═══ */
-let equityRendered = false;
-function renderEquityTab() {
-  if (equityRendered) return; equityRendered = true;
-  const sorted = [...neighborhoods].sort((a,b) => pvScore(b)-pvScore(a)).slice(0,18);
-  const barEl = document.getElementById('equity-bar-chart');
-  barEl.innerHTML = sorted.map(n => { const s = pvScore(n); return '<div class="bar-row"><div class="bar-name">'+n.name+'</div><div class="bar-track"><div class="bar-fill" data-w="'+s+'" style="width:0%;background:'+riskColor(s)+';transition-delay:'+Math.random()*0.25+'s"><span class="bar-val">'+s+'</span></div></div></div>'; }).join('');
-  setTimeout(() => barEl.querySelectorAll('.bar-fill').forEach(b => b.style.width = b.dataset.w+'%'), 120);
-  const worst3 = [...neighborhoods].sort((a,b) => pvScore(b)-pvScore(a)).slice(0,3);
-  const lvls = [currentLang==='es'?'Crítico — Acción Inmediata':'Critical — Immediate Action Required', currentLang==='es'?'Alta Preocupación':'High Concern', currentLang==='es'?'Riesgo Elevado':'Elevated Risk'];
-  document.getElementById('equity-summary-cards').innerHTML = worst3.map((n,i) => { const s=pvScore(n),r=riskLevel(s); return '<div class="equity-card" style="border-left-color:'+r.color+'"><span class="score" style="color:'+r.color+'">'+s+'</span><h4>'+n.name+'</h4><p>'+n.district+' District — outage <strong style="color:'+r.color+'">'+n.outage+'</strong>, medical <strong>'+n.medical+'</strong>. '+n.disability+'% Disabled. $'+n.income+'K median.</p><span class="tag" style="background:'+r.color+'18;color:'+r.color+'">'+lvls[i]+'</span></div>'; }).join('');
-  const impacts = [{label:currentLang==='es'?'Hogares inscritos en pre-notificación':'Households enrolled in pre-notification',val:85000,max:85000,unit:currentLang==='es'?'hogares':'households',color:'#f0a500'},{label:currentLang==='es'?'Residentes Discapacitados con acceso a energía':'Disabled residents with backup power',val:32000,max:32000,unit:currentLang==='es'?'residentes':'residents',color:'#4aa8d8'},{label:currentLang==='es'?'Vecindarios críticos con centros de resiliencia':'Critical neighborhoods with resilience hubs',val:22,max:36,unit:currentLang==='es'?'de 36 vec.':'of 36 nbhds',color:'#3db87a'},{label:currentLang==='es'?'Muertes por apagón prevenidas anualmente':'Outage deaths prevented annually',val:85,max:85,unit:currentLang==='es'?'vidas/año':'lives/yr',color:'#e05252'},{label:currentLang==='es'?'Usuarios de equipos con acceso a generador':'Device users with generator access',val:18000,max:18000,unit:currentLang==='es'?'residentes':'residents',color:'#b83232'}];
-  const impEl = document.getElementById('impact-bars');
-  impEl.innerHTML = impacts.map(imp => '<div class="bar-row"><div class="bar-name">'+imp.label+'</div><div class="bar-track"><div class="bar-fill" data-w="'+(imp.val/imp.max*100)+'" style="width:0%;background:'+imp.color+'"><span class="bar-val">'+(imp.val>=1000?imp.val.toLocaleString():imp.val)+' '+imp.unit+'</span></div></div></div>').join('');
-  setTimeout(() => impEl.querySelectorAll('.bar-fill').forEach(b => b.style.width = b.dataset.w+'%'), 300);
-  drawScatter();
-}
-
-function drawScatter() {
-  const c = document.getElementById('scatter-canvas'); if(!c) return;
-  const ctx = c.getContext('2d'), W = c.offsetWidth||400, H = c.offsetHeight||260; c.width=W; c.height=H;
-  const p={t:20,r:20,b:40,l:52}, pW=W-p.l-p.r, pH=H-p.t-p.b;
-  ctx.strokeStyle='rgba(42,52,68,0.8)'; ctx.lineWidth=1;
-  for(let i=0;i<=5;i++){const x=p.l+(i/5)*pW,y=p.t+(i/5)*pH; ctx.beginPath();ctx.moveTo(x,p.t);ctx.lineTo(x,p.t+pH);ctx.stroke(); ctx.beginPath();ctx.moveTo(p.l,y);ctx.lineTo(p.l+pW,y);ctx.stroke();}
-  ctx.fillStyle='rgba(126,148,171,0.7)'; ctx.font='10px DM Mono,monospace'; ctx.textAlign='center';
-  for(let i=0;i<=5;i++) ctx.fillText('$'+i*20+'K',p.l+(i/5)*pW,H-8);
-  ctx.save();ctx.translate(14,p.t+pH/2);ctx.rotate(-Math.PI/2);ctx.fillText(currentLang==='es'?'Dep. Médica':'Med. Dependency',0,0);ctx.restore();
-  neighborhoods.forEach(n=>{const x=p.l+(n.income/100)*pW,y=p.t+pH-(n.medical/100)*pH,r=4+(n.disability/35)*8,s=pvScore(n),a=0.3+Math.min(s/100,0.65); ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=s>=80?`rgba(184,50,50,${a})`:s>=60?`rgba(224,82,82,${a})`:s>=40?`rgba(240,165,0,${a})`:`rgba(61,184,122,${a})`; ctx.fill();ctx.strokeStyle='rgba(255,255,255,0.2)';ctx.lineWidth=1;ctx.stroke();});
-  [['Critical (80+)','#b83232'],['High (60–79)','#e05252'],['Moderate (40–59)','#f0a500'],['Low (<40)','#3db87a']].forEach(([l,col],i)=>{ctx.beginPath();ctx.arc(p.l+8,p.t+10+i*16,5,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.fillStyle='rgba(126,148,171,0.9)';ctx.font='10px Epilogue,sans-serif';ctx.textAlign='left';ctx.fillText(l,p.l+17,p.t+14+i*16);});
-}
-
-/* ═══ COMPARE TAB ═══ */
-let compareRendered = false;
-function renderCompareTab() {
-  if(compareRendered) return; compareRendered = true;
-  const opts = neighborhoods.map((n,i) => '<option value="'+i+'">'+n.name+'</option>').join('');
-  document.getElementById('compare-left').innerHTML = opts; document.getElementById('compare-right').innerHTML = opts;
-  document.getElementById('compare-right').selectedIndex = 13; renderCompare();
-}
-function renderCompare() {
-  const li=+document.getElementById('compare-left').value, ri=+document.getElementById('compare-right').value, L=neighborhoods[li], R=neighborhoods[ri];
-  const ms=[{l:'PV Score',lv:pvScore(L),rv:pvScore(R),mx:100,u:'',hb:false},{l:t('mOutage'),lv:L.outage,rv:R.outage,mx:100,u:'',hb:false},{l:t('mMedical'),lv:L.medical,rv:R.medical,mx:100,u:'',hb:false},{l:t('mRecovery'),lv:L.recovery,rv:R.recovery,mx:100,u:'',hb:false},{l:'Disability %',lv:L.disability,rv:R.disability,mx:35,u:'%',hb:null},{l:t('mIncome'),lv:L.income,rv:R.income,mx:100,u:'K',hb:true}];
-  document.getElementById('compare-body').innerHTML = '<div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;margin-bottom:8px;font-weight:700;font-size:0.83rem"><div style="text-align:right;color:var(--amber)">'+L.name+'</div><div></div><div style="color:var(--blue)">'+R.name+'</div></div>'+ms.map(m=>{const lw=Math.max(0,Math.min(m.lv/m.mx*100,100)),rw=Math.max(0,Math.min(m.rv/m.mx*100,100)),lb=m.hb===true?m.lv>m.rv:m.hb===false?m.lv<m.rv:null; return '<div class="compare-bar-row"><div class="compare-bar-left"><div class="cbar left" style="width:'+lw+'%;min-width:'+(m.lv>0?'30px':'0')+'"><span>'+m.lv+m.u+(lb===true?' ✓':'')+'</span></div></div><div class="compare-bar-label">'+m.l+'</div><div class="compare-bar-right"><div class="cbar right" style="width:'+rw+'%;min-width:'+(m.rv>0?'30px':'0')+'"><span>'+m.rv+m.u+(lb===false?' ✓':'')+'</span></div></div></div>';}).join('');
-}
-
-/* ═══ POLICY TAB ═══ */
-let policyRendered = false;
-function renderPolicyTab() {
-  if(policyRendered) return; policyRendered = true;
-  document.getElementById('pol-neighborhood').innerHTML = [...neighborhoods].sort((a,b)=>pvScore(b)-pvScore(a)).map(n=>'<option value="'+neighborhoods.indexOf(n)+'">'+n.name+' (Score: '+pvScore(n)+')</option>').join('');
-}
-const budgets=['$100K','$250K','$500K','$750K','$1M','$2M','$3M','$5M','$7.5M','$10M+'];
-function updateBudgetLabel(v){const l=budgets[+v-1];document.getElementById('pol-budget-val').textContent=l;document.getElementById('pol-budget').setAttribute('aria-valuetext',l);}
-
-function generatePolicy(){
-  const ni=+document.getElementById('pol-neighborhood').value,type=document.getElementById('pol-type').value,bi=+document.getElementById('pol-budget').value-1,budget=budgets[bi],n=neighborhoods[ni],score=pvScore(n),risk=riskLevel(score);
-  const btn=document.getElementById('gen-btn');document.getElementById('gen-btn-text').textContent=currentLang==='es'?'Generando…':'Generating…';btn.disabled=true;
-  const bNum=[100000,250000,500000,750000,1000000,2000000,3000000,5000000,7500000,10000000][bi];
-  const td={
-    prenotify:{title:'Utility Pre-Notification Program',icon:'📞',context:`${n.name} carries a Power Vulnerability Score of ${score} — ${risk.label.toLowerCase()} risk — driven by an outage frequency index of ${n.outage} and medical device dependency index of ${n.medical}. When the grid fails here, it fails people on ventilators, oxygen concentrators, and powered wheelchairs. A utility pre-notification program would require PECO to contact registered households with medical equipment 4–24 hours before planned outages, and to establish priority restoration protocols for critical medical needs.`,impact:`At ${budget}, this program can establish a dedicated medical needs registry, build the notification infrastructure, and operate for 3 years across ${n.name} and adjacent high-vulnerability neighborhoods — reaching an estimated ${Math.round(bNum/180)} registered households.`,equity:`${n.disability}% of ${n.name} residents are Disabled, against a median income of $${n.income}K. These are not households that can absorb an extended outage. Pennsylvania Act 55 creates pathways for medical baseline protections — this program leverages that framework and should be co-designed with Disability services organizations.`,next:['File petition with Pennsylvania PUC','Partner with PA Office of Consumer Advocate','Engage PECO Disability Advisory Community','Register with Philadelphia Office of Emergency Management']},
-    backup:{title:'Community Backup Power Hubs',icon:'🔋',context:`${n.name}'s combination of frequent outages (index: ${n.outage}) and high medical device dependency (index: ${n.medical}) creates an acute gap that individual households cannot fill alone. Community backup power hubs — solar-charged battery arrays at libraries, rec centers, and community buildings — provide shared, accessible emergency power for residents with critical medical needs.`,impact:`${budget} funds ${Math.max(1,Math.round(bNum/350000))} backup power hub${bNum/350000>1?'s':''} with approximately 50kWh capacity each, sufficient to power 30–40 critical medical devices for up to 72 hours per outage event.`,equity:`All hubs must be ADA-accessible, staffed during declared emergencies, and located within 0.5 miles of highest-density medical-dependent populations. Partnering with existing trusted community anchors — not building new institutions — maximizes reach in ${n.name}.`,next:['Site assessment at rec centers and libraries','Apply to DOE Battery Storage for Disadvantaged Communities grant','Partner with local Disability services agencies','File for FEMA BRIC funding']},
-    registry:{title:'Medical Needs Registry',icon:'📋',context:`Utilities and emergency managers cannot prioritize restoration, pre-notification, or evacuation support for residents with medical needs if they don't know who those residents are. ${n.name}'s disability prevalence of ${n.disability}% suggests hundreds of residents may have power-dependent medical equipment — but no systematic registry exists at the neighborhood level.`,impact:`At ${budget}, a registry program can conduct outreach, build the enrollment platform, train community health workers, and enroll an estimated ${Math.round(bNum/120)} households over 18 months in ${n.name} and adjacent high-risk neighborhoods.`,equity:`The registry must be multilingual, accessible in-person and digitally, and explicitly not shared with immigration enforcement — a prerequisite for community trust in neighborhoods like ${n.name} (${n.pctNonWhite}% non-white). Privacy protections must be built in from day one, not added later.`,next:['Draft ordinance with City Council sponsor','Partner with Philadelphia Corporation for Aging','Engage community health workers and home care agencies','Model on Seattle and NYC precedents']},
-    evacuation:{title:'Accessible Evacuation Planning',icon:'♿',context:`Standard evacuation plans assume people can drive or walk. In ${n.name}, ${n.disability}% of residents are Disabled — many dependent on SEPTA, on powered wheelchairs, or on home health aides who may not be present during an emergency. An accessible evacuation plan maps these households, identifies transit-accessible shelter routes, and pre-positions paratransit resources.`,impact:`${budget} funds a full accessibility audit of ${n.name}'s evacuation infrastructure, development of a Disabled-led emergency response protocol, and 3-year coordination between OEM, SEPTA, and disability services agencies. Estimated reach: ${Math.round(bNum/200)} households.`,equity:`Disabled people were 36% of Hurricane Katrina deaths and face 2–4× higher mortality in climate disasters generally. This is not an edge case. Co-designing this plan with Disabled residents of ${n.name} — not just for them — is the only way it works.`,next:['Convene Disabled residents of neighborhood','Audit SEPTA paratransit capacity for emergency scenarios','Draft MOU with home health agencies','Submit to FEMA Hazard Mitigation Grant Program']},
-    resilience:{title:'Neighborhood Resilience Center',icon:'🏛️',context:`${n.name}'s Power Vulnerability Score of ${score} reflects compound, overlapping risks that no single intervention can address. A Neighborhood Resilience Center — a permanently staffed, community-rooted hub with backup power, medical device charging, cooling, warming, and emergency coordination capacity — addresses the full stack.`,impact:`${budget} can renovate and equip one existing community building as a resilience center with 100kWh backup power, medical-grade charging stations for 20+ devices, accessible design, and 12-month operating support. Estimated annual reach: ${Math.round(bNum/40)} residents served during emergencies.`,equity:`Resilience centers only work if the community trusts them and can reach them. ADA accessibility, multilingual staffing, and explicit commitment to non-cooperation with immigration enforcement are baseline requirements. The center should be governed by a community board with meaningful Disabled representation.`,next:['Identify existing community anchor buildings','Apply to EPA EJ Collaborative Problem-Solving grant','Partner with Disability Pride PA and local disability organizations','Engage Philadelphia OHCD for capital support']}
-  };
-  const d=td[type];
-  setTimeout(()=>{
-    const secH = currentLang==='es' ? ['Contexto y Fundamento','Impacto con '+budget,'Marco de Equidad y Justicia para Discapacitados','Próximos Pasos Inmediatos'] : ['Context & Rationale','Impact at '+budget,'Equity & Disability Justice Framing','Immediate Next Steps'];
-    document.getElementById('policy-output-wrap').innerHTML='<div class="policy-output"><h3><span aria-hidden="true">'+d.icon+'</span> '+d.title+' — '+n.name+'</h3>'+(currentLang==='es'?'<p style="font-size:0.75rem;color:var(--muted);margin-bottom:14px;font-style:italic">Esta recomendación está disponible en inglés. La traducción completa estará disponible próximamente.</p>':'')+'<div class="policy-section"><div class="policy-section-title">'+secH[0]+'</div><p>'+d.context+'</p></div><div class="policy-section"><div class="policy-section-title">'+secH[1]+'</div><p>'+d.impact+'</p></div><div class="policy-section"><div class="policy-section-title">'+secH[2]+'</div><p>'+d.equity+'</p></div><div class="policy-section"><div class="policy-section-title">'+secH[3]+'</div><p>'+d.next.map((s,i)=>(i+1)+'. '+s).join('  ·  ')+'</p></div><div class="policy-actions"><button class="policy-action-btn" type="button" id="btn-copy-policy"><span aria-hidden="true">📋</span> '+(currentLang==='es'?'Copiar para Testimonio':'Copy for Testimony')+'</button><button class="policy-action-btn" type="button" id="btn-print-policy"><span aria-hidden="true">🖨️</span> '+(currentLang==='es'?'Imprimir / Exportar':'Print / Export')+'</button></div></div>';
-    document.getElementById('btn-copy-policy').addEventListener('click',()=>{navigator.clipboard?.writeText(document.getElementById('policy-output-wrap')?.innerText||'').then(()=>showToast(t('policyCopied')));});
-    document.getElementById('btn-print-policy').addEventListener('click',()=>window.print());
-    document.getElementById('gen-btn-text').textContent=t('btnGenerate');btn.disabled=false;
-  },800);
-}
-
-/* ═══ DEVICES TAB ═══ */
-let devicesRendered = false;
-function renderDevicesTab() {
-  if(devicesRendered) return; devicesRendered = true;
-  const devEN=[
-    {icon:'🫁',title:'Ventilators & BiPAP/CPAP',risk:'Critical',color:'#b83232',text:'Mechanical ventilation cannot be interrupted. Even brief outages are life-threatening. Battery backup on most home ventilators lasts only 4–8 hours.'},
-    {icon:'💨',title:'Oxygen Concentrators',risk:'Critical',color:'#b83232',text:'Home oxygen concentrators require continuous power. Backup cylinders provide limited time — typically 4–6 hours.'},
-    {icon:'🦽',title:'Power Wheelchairs',risk:'High',color:'#e05252',text:'Power wheelchair users lose mobility and independence during outages. Without charging access, they may become completely homebound — unable to reach cooling centers or evacuation routes.'},
-    {icon:'❄️',title:'Insulin & Temp-Sensitive Meds',risk:'High',color:'#e05252',text:'Insulin and many biologic medications require refrigeration. A 4-hour outage in summer can render a month\'s supply unusable.'},
-    {icon:'💉',title:'Infusion Pumps & Home Dialysis',risk:'Critical',color:'#b83232',text:'Home dialysis machines and infusion pumps require continuous power. Missed dialysis sessions can be fatal within days.'},
-    {icon:'🧠',title:'Cognitive & Sensory Devices',risk:'Moderate',color:'#f0a500',text:'AAC devices, cochlear implants, and hearing aids require charging. For Autistic people and those with communication disabilities, losing these devices creates profound isolation.'},
-  ];
-  const devES=[
-    {icon:'🫁',title:'Ventiladores y BiPAP/CPAP',risk:'Crítico',color:'#b83232',text:'La ventilación mecánica no puede interrumpirse. Incluso apagones breves son potencialmente mortales. La batería de respaldo dura solo 4–8 horas.'},
-    {icon:'💨',title:'Concentradores de Oxígeno',risk:'Crítico',color:'#b83232',text:'Los concentradores de oxígeno requieren energía continua. Los cilindros de respaldo proveen tiempo limitado — típicamente 4–6 horas.'},
-    {icon:'🦽',title:'Sillas de Ruedas Eléctricas',risk:'Alto',color:'#e05252',text:'Los usuarios de sillas eléctricas pierden movilidad e independencia durante apagones. Sin acceso a carga, pueden quedar confinados en casa.'},
-    {icon:'❄️',title:'Insulina y Medicamentos Sensibles',risk:'Alto',color:'#e05252',text:'La insulina y muchos medicamentos biológicos requieren refrigeración. Un apagón de 4 horas en verano puede inutilizar un mes de suministro.'},
-    {icon:'💉',title:'Bombas de Infusión y Diálisis',risk:'Crítico',color:'#b83232',text:'Las máquinas de diálisis y bombas de infusión requieren energía continua. Sesiones perdidas pueden ser fatales en días.'},
-    {icon:'🧠',title:'Dispositivos Cognitivos y Sensoriales',risk:'Moderado',color:'#f0a500',text:'Dispositivos AAC, implantes cocleares y audífonos requieren carga. Para personas Autistas y con discapacidades comunicativas, perder estos dispositivos crea aislamiento profundo.'},
-  ];
-  const devices = currentLang==='es' ? devES : devEN;
-  document.getElementById('device-why').innerHTML = devices.map(d=>'<div class="device-card"><span class="d-icon" aria-hidden="true">'+d.icon+'</span><h4>'+d.title+'</h4><p>'+d.text+'</p><span class="risk-pill" style="background:'+d.color+'18;color:'+d.color+'"><span aria-hidden="true">'+(d.risk==='Critical'||d.risk==='Crítico'?'🔴':d.risk==='High'||d.risk==='Alto'?'🟠':'🟡')+'</span> '+d.risk+'</span></div>').join('');
-  drawDeviceChart();
-  const sorted=[...neighborhoods].sort((a,b)=>pvScore(b)-pvScore(a)).slice(0,16);
-  const rb=document.getElementById('device-risk-bars');
-  rb.innerHTML=sorted.map(n=>{const s=pvScore(n);return '<div class="bar-row"><div class="bar-name">'+n.name+'<br><span style="font-size:0.62rem;font-weight:400;color:var(--muted)">'+n.disability+'% Disabled · Med '+n.medical+'/100</span></div><div class="bar-track"><div class="bar-fill" data-w="'+s+'" style="width:0%;background:'+riskColor(s)+'"><span class="bar-val">Score: '+s+'/100</span></div></div></div>';}).join('');
-  setTimeout(()=>rb.querySelectorAll('.bar-fill').forEach(b=>b.style.width=b.dataset.w+'%'),200);
-}
-
-function drawDeviceChart(){
-  const c=document.getElementById('device-canvas');if(!c)return;
-  const ctx=c.getContext('2d'),W=c.offsetWidth||400,H=c.offsetHeight||320;c.width=W;c.height=H;
-  const p={t:20,r:20,b:46,l:55},pW=W-p.l-p.r,pH=H-p.t-p.b;
-  ctx.strokeStyle='rgba(42,52,68,0.8)';ctx.lineWidth=1;
-  for(let i=0;i<=5;i++){const x=p.l+(i/5)*pW,y=p.t+(i/5)*pH;ctx.beginPath();ctx.moveTo(x,p.t);ctx.lineTo(x,p.t+pH);ctx.stroke();ctx.beginPath();ctx.moveTo(p.l,y);ctx.lineTo(p.l+pW,y);ctx.stroke();}
-  ctx.fillStyle='rgba(126,148,171,0.7)';ctx.font='10px DM Mono,monospace';ctx.textAlign='center';
-  for(let i=0;i<=5;i++)ctx.fillText(i*20+'',p.l+(i/5)*pW,H-10);
-  ctx.save();ctx.translate(16,p.t+pH/2);ctx.rotate(-Math.PI/2);ctx.fillText(currentLang==='es'?'Índice Dep. Médica':'Med. Dependency Index',0,0);ctx.restore();
-  ctx.fillText(currentLang==='es'?'Índice Frec. de Apagones':'Outage Frequency Index',p.l+pW/2,H-28);
-  ctx.strokeStyle='rgba(184,50,50,0.2)';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.strokeRect(p.l+pW*0.6,p.t,pW*0.4,pH*0.55);ctx.setLineDash([]);
-  ctx.fillStyle='rgba(184,50,50,0.45)';ctx.font='bold 9px Epilogue,sans-serif';ctx.textAlign='center';ctx.fillText(currentLang==='es'?'Zona Crítica':'Critical Zone',p.l+pW*0.8,p.t+12);
-  neighborhoods.forEach(n=>{const x=p.l+(n.outage/100)*pW,y=p.t+pH-(n.medical/100)*pH,r=4+(n.disability/35)*9,s=pvScore(n),a=0.25+Math.min(s/100,0.65);ctx.beginPath();ctx.arc(x,y,Math.max(r,4),0,Math.PI*2);ctx.fillStyle=s>=80?`rgba(184,50,50,${a})`:s>=60?`rgba(224,82,82,${a})`:s>=40?`rgba(240,165,0,${a})`:`rgba(61,184,122,${a})`;ctx.fill();ctx.strokeStyle='rgba(255,255,255,0.15)';ctx.lineWidth=1;ctx.stroke();if(n.outage>75&&n.medical>70){ctx.fillStyle='rgba(232,240,248,0.75)';ctx.font='bold 8px Epilogue,sans-serif';ctx.textAlign='center';ctx.fillText(n.name.split(' ')[0],x,y-r-3);}});
-}
-
-/* ═══ UTILITY FUNCTIONS ═══ */
-function copyData(){
-  const h='Neighborhood\tDistrict\tPV_Score\tOutage\tMedical\tRecovery\tClimate\tIncome_K\tDisability_pct';
-  const rows=neighborhoods.map(n=>[n.name,n.district,pvScore(n),n.outage,n.medical,n.recovery,n.climate,n.income,n.disability].join('\t'));
-  navigator.clipboard?.writeText(h+'\n'+rows.join('\n')).then(()=>showToast(t('copied')));
-}
-function downloadCSV(){
-  const h='Neighborhood,District,PV_Score,Outage,Medical,Recovery,Climate,Income_K,Disability_Pct,Pct_NonWhite\n';
-  const rows=neighborhoods.map(n=>['"'+n.name+'"',n.district,pvScore(n),n.outage,n.medical,n.recovery,n.climate,n.income,n.disability,n.pctNonWhite].join(',')).join('\n');
-  const blob=new Blob([h+rows],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='vitalgrid-data.csv';a.click();URL.revokeObjectURL(a.href);
-  showToast(currentLang==='es'?'CSV descargado.':'CSV downloaded.');
-}
-
-/* ═══ INIT ═══ */
-document.addEventListener('DOMContentLoaded', () => {
-  /* Language toggle */
-  document.getElementById('lang-en').addEventListener('click',()=>{currentLang='en';applyLang();});
-  document.getElementById('lang-es').addEventListener('click',()=>{currentLang='es';applyLang();});
-
-  /* Tab buttons */
-  Object.entries(tabMap).forEach(([id,btnId])=>document.getElementById(btnId).addEventListener('click',()=>switchTab(id)));
-
-  /* Tab arrow keys */
-  document.querySelector('[role="tablist"]').addEventListener('keydown',e=>{
-    const tabs=[...document.querySelectorAll('[role="tab"]')],idx=tabs.indexOf(document.activeElement);if(idx===-1)return;
-    let next;if(e.key==='ArrowRight'||e.key==='ArrowDown')next=(idx+1)%tabs.length;else if(e.key==='ArrowLeft'||e.key==='ArrowUp')next=(idx-1+tabs.length)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else return;
-    e.preventDefault();tabs[next].focus();tabs[next].click();
-  });
-
-  /* Grid arrow key navigation */
-  document.getElementById('neighborhood-grid').addEventListener('keydown', e => {
-    if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) return;
-    const cells = [...document.querySelectorAll('.n-cell:not(.dimmed)')];
-    const idx = cells.indexOf(document.activeElement); if (idx === -1) return;
-    e.preventDefault();
-    const cols = getComputedStyle(document.getElementById('neighborhood-grid')).gridTemplateColumns.split(' ').length;
-    let next = idx;
-    if (e.key === 'ArrowRight') next = Math.min(idx+1, cells.length-1);
-    else if (e.key === 'ArrowLeft') next = Math.max(idx-1, 0);
-    else if (e.key === 'ArrowDown') next = Math.min(idx+cols, cells.length-1);
-    else if (e.key === 'ArrowUp') next = Math.max(idx-cols, 0);
-    cells[next].focus();
-  });
-
-  /* Search + filter */
-  document.getElementById('grid-search').addEventListener('input', filterGrid);
-  document.getElementById('compare-left').addEventListener('change', renderCompare);
-  document.getElementById('compare-right').addEventListener('change', renderCompare);
-  document.getElementById('pol-budget').addEventListener('input', function(){updateBudgetLabel(this.value);});
-  document.getElementById('gen-btn').addEventListener('click', generatePolicy);
-  document.getElementById('btn-print').addEventListener('click', ()=>window.print());
-  document.getElementById('btn-copy').addEventListener('click', copyData);
-  document.getElementById('btn-csv').addEventListener('click', downloadCSV);
-
-  /* Build grid + select worst */
-  buildGrid();
-  const worstIdx = neighborhoods.reduce((mi,n,i,a) => pvScore(n)>pvScore(a[mi])?i:mi, 0);
-
-  /* URL hash routing */
-  const hash = location.hash.replace('#','');
-  if (hash && tabMap[hash]) switchTab(hash, false);
-
-  /* Deep link: ?n=Kensington */
-  const params = new URLSearchParams(location.search);
-  const nParam = params.get('n');
-  if (nParam) {
-    const match = neighborhoods.findIndex(n => n.name.toLowerCase().includes(nParam.toLowerCase()));
-    if (match >= 0) { selectNeighborhood(match); return; }
-  }
-  selectNeighborhood(worstIdx);
-});
-
-window.addEventListener('hashchange', () => { const h=location.hash.replace('#',''); if(h&&tabMap[h])switchTab(h,false); });
-let resizeTimer;
-window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(document.getElementById('tab-equity').classList.contains('active'))drawScatter();if(document.getElementById('tab-devices').classList.contains('active'))drawDeviceChart();},200);});
-
+/* ═══ WIRING ═══ */
+function status(){const s=$('#status');s.className='status '+(source==='live'?'live':'snap');$('#status-text').textContent=source==='live'?t('live')+(asof?` · ${t('upd')} ${asof}`:''):`${t('snap')} ${SNAP_DATE}`;
+  $('#f-total').textContent=fmt(rows.reduce((a,r)=>a+r.dme,0));$('#f-asof').textContent=source==='live'?(asof?`${t('upd')} ${asof}`:(lang==='es'?'en vivo':'live')):(lang==='es'?`copia del ${SNAP_DATE}`:`snapshot ${SNAP_DATE}`)}
+function renderAll(){status();drawMap();detail();table();actions();clock()}
+function pick(zip,announce){if(!rows.some(r=>r.zip===zip))return;sel=zip;history.replaceState(null,'','?zip='+zip+location.hash);drawMap();detail();table();if(powered===false)clock()}
+function applyLang(){document.documentElement.lang=lang;$$('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;if(T[k])el.textContent=t(k)});$$('[data-i18n-html]').forEach(el=>{el.innerHTML=t(el.dataset.i18nHtml)});
+  $('#lang-en').setAttribute('aria-pressed',String(lang==='en'));$('#lang-es').setAttribute('aria-pressed',String(lang==='es'));
+  $('#breaker-label').textContent=powered?t('cut'):t('restoreBig');$('#breaker-sub').textContent=powered?t('cutSub'):t('restoreSub');if(timer)$('#play').textContent=t('pause');
+  if(rows.length)renderAll();try{localStorage.setItem('vg-lang',lang)}catch(e){}}
+$('#lang-en').onclick=()=>{lang='en';applyLang()};$('#lang-es').onclick=()=>{lang='es';applyLang()};
+$('#breaker').onclick=()=>setPower(!powered);
+$('#restore').onclick=()=>{setPower(true);$('#breaker').focus()};
+$('#play').onclick=()=>timer?stop():play();
+$('#hours').oninput=e=>{stop();hours=+e.target.value;clock();drawMap();detail()};
+$('#layer').onchange=e=>{layer=e.target.value;drawMap()};
+$$('input[name=metric]').forEach(i=>i.onchange=()=>{metric=i.value;drawMap()});
+$('#zip').addEventListener('input',e=>{const v=e.target.value.trim();if(/^\d{5}$/.test(v))pick(v,true)});
+$('#copy').onclick=()=>{const s=$('#testimony').textContent;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast(t('copied')),()=>toast(lang==='es'?'No se pudo copiar':'Copy not available'))};
+$('#csv').onclick=()=>{const h='zip,medicare_beneficiaries,electricity_dependent_dme,plus_oxygen,plus_home_health,plus_facility_dialysis\n';const b=new Blob([h+rows.map(r=>[r.zip,r.med,r.dme,r.o2,r.hh,r.esrd].join(',')).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`vitalgrid-philadelphia-empower-${asof||'live'}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)};
+function toast(x){const el=$('#toast');el.textContent=x;el.classList.add('on');clearTimeout(el._h);el._h=setTimeout(()=>el.classList.remove('on'),1800)}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!powered)setPower(true)});
+try{const l=localStorage.getItem('vg-lang');if(l==='es'){lang='es';applyLang()}}catch(e){}
+load();
+})();
 </script>
 </body>
 </html>
