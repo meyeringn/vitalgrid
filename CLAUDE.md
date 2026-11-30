@@ -30,7 +30,8 @@ python3 scripts/check.py index.html --steps scripts/steps.json --out shots --off
 ```
 - The check must pass with 0 problems.
 - Open the screenshots in `shots/` and check them in both the powered and blackout states.
-- To test the live-data path offline, pass `--mock "query?=fixture.json"` with a FeatureServer-shaped fixture.
+- To test the live-data path offline: `python3 scripts/check.py index.html --steps scripts/steps-live.json --out shots-live --mock "FeatureServer/1?f=json=scripts/fixtures/layer-meta.json" --mock "/query?=scripts/fixtures/query-squares.json"`. `steps-live.json` fails unless the page reports live data.
+- GitHub Actions (`.github/workflows/check.yml`) runs both checks on every push and pull request.
 
 ## Workflow
 - Work on a branch and open a PR. Pushing to `main` publishes the live site.

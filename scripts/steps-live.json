@@ -1,0 +1,5 @@
+[
+  {"wait": 800},
+  {"eval": "(() => { const s = document.querySelector('#status'); if (!s || !s.classList.contains('live')) throw new Error('Live-data path not used: status is ' + (s && s.className)); return s.className; })()"},
+  {"shot": "live-data"}
+]

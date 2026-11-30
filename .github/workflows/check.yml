@@ -1,0 +1,30 @@
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Snapshot path (no network)
+        run: python scripts/check.py index.html --steps scripts/steps.json --out shots --offline
+      - name: Live-data path (emPOWER service mocked)
+        run: >
+          python scripts/check.py index.html --steps scripts/steps-live.json --out shots-live
+          --mock "FeatureServer/1?f=json=scripts/fixtures/layer-meta.json"
+          --mock "/query?=scripts/fixtures/query-squares.json"
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            shots/
+            shots-live/
