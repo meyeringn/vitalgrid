@@ -4,6 +4,7 @@ A Philadelphia ZIP-code map of Medicare beneficiaries who rely on electricity-de
 
 ## Hard constraints
 - Everything lives in one `index.html`, with no build step and no libraries. GitHub Pages serves it from `main`.
+- The Content-Security-Policy meta tag allows only Google Fonts and the emPOWER ArcGIS host (`services2.arcgis.com`). If the data host changes, update the CSP too.
 - **Data honesty rules:**
   - Every number shown must come from a linked source or be computed from emPOWER data.
   - Never add modeled or synthetic scores attached to real place names.
