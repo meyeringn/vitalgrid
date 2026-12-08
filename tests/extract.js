@@ -39,3 +39,19 @@ function extract(name) {
 }
 
 module.exports = { HTML, extract };
+
+// Evaluate named top-level functions from the inline script against a sandbox (for example a fake `state`).
+function extractFunctions(names, sandbox = {}) {
+  let code = "";
+  for (const name of names) {
+    const m = new RegExp(`function\\s+${name}\\s*\\(`).exec(HTML);
+    if (!m) throw new Error(`function ${name} not found in index.html`);
+    const bodyStart = HTML.indexOf("{", m.index);
+    code += HTML.slice(m.index, literalEnd(HTML, bodyStart)) + "\n";
+  }
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(code, ctx);
+  return ctx;
+}
+
+module.exports.extractFunctions = extractFunctions;
