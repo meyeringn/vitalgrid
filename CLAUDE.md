@@ -26,6 +26,7 @@ A Philadelphia ZIP-code map of Medicare beneficiaries who rely on electricity-de
 - Never flash. Honor `prefers-reduced-motion`, so the clock does not auto-play. Esc restores power.
 
 ## Verify before you say "done"
+Run the data and text tests first (no installs): `node --test tests/*.test.js`. Then:
 ```bash
 python3 scripts/check.py index.html --steps scripts/steps.json --out shots --offline
 ```
