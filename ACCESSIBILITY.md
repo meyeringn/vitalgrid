@@ -10,6 +10,7 @@ VitalGrid aims to meet the **Web Content Accessibility Guidelines (WCAG) 2.2, Le
 
 ## How it's tested
 
+- **Automated, on every change:** before a change goes live, axe-core checks each page against WCAG 2.2 A and AA rules at phone (375px) and desktop (1280px) widths. Any failure is flagged on the pull request. [See the latest results](https://github.com/meyeringn/vitalgrid/actions/workflows/accessibility.yml).
 - **On every push and pull request:** `scripts/check.py` opens the page at desktop and phone widths, in the powered and blackout states and in Spanish, and fails on console errors or basic accessibility problems. A second run tests the live-data path with the emPOWER service mocked. [See the check runs](https://github.com/meyeringn/vitalgrid/actions/workflows/check.yml).
 - **Automated, every week:** the portfolio's weekly check scans this tool with axe-core against WCAG 2.1 A and AA rules. [See the latest results](https://github.com/meyeringn/meyeringn.github.io/actions/workflows/accessibility-check.yml).
 - **By design:** the map is never the only way to reach information (every value is in the sortable table and the ZIP search), every text color pairing is checked against WCAG AA in both themes, nothing flashes, and the blackout clock does not auto-play when your device asks for reduced motion.
