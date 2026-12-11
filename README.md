@@ -1,5 +1,7 @@
 # VitalGrid
 
+[![Tests](https://github.com/meyeringn/vitalgrid/actions/workflows/check.yml/badge.svg)](https://github.com/meyeringn/vitalgrid/actions/workflows/check.yml) [![Accessibility check](https://github.com/meyeringn/vitalgrid/actions/workflows/accessibility.yml/badge.svg)](https://github.com/meyeringn/vitalgrid/actions/workflows/accessibility.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/meyeringn/vitalgrid/badge)](https://scorecard.dev/viewer/?uri=github.com/meyeringn/vitalgrid) [![License](https://img.shields.io/github/license/meyeringn/vitalgrid)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/meyeringn/vitalgrid?label=release)](https://github.com/meyeringn/vitalgrid/releases/latest)
+
 **When the grid fails, who loses life support?**
 
 Thousands of Philadelphians rely on ventilators, oxygen concentrators, power wheelchairs, home dialysis and other equipment that runs on electricity. VitalGrid maps where they live, ZIP code by ZIP code, using federal Medicare data. Then it lets you cut the power and watch a clock run against the 3 to 8 hours that most home device batteries last.
